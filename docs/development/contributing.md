@@ -27,8 +27,9 @@ documented.
 `docs/website/favicon.svg` is the canonical icon. After editing it, run
 `scripts/generate-icons.sh` to update the committed assets, or run the script
 with `--check` to compare without changing files. Generation uses
-`rsvg-convert` (librsvg 2.63.5, Cairo 1.18.6) and `icotool` (icoutils
-0.32.3); rendering libraries and encoders can affect the bytes. The ICO
+`rsvg-convert` (librsvg 2.63.5, Cairo 1.18.6), `icotool` (icoutils
+0.32.3), and ImageMagick 7.1.2-36 to losslessly optimize the MCP PNG;
+rendering libraries and encoders can affect the bytes. The ICO
 contains 16, 32, and 48 pixel images. The Apple icon uses the SVG's
 near-black background (`#0a0a0a`) to fill its transparent corners. Ordinary
 builds consume the committed files and do not need these tools.

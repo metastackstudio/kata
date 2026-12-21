@@ -16,8 +16,9 @@ for size in 16 32 48 256; do
 done
 rsvg-convert --width 180 --height 180 --background-color '#0a0a0a' --output "$tmp/apple-touch-icon.png" "$svg"
 icotool --create --output "$tmp/favicon.ico" "$tmp/16.png" "$tmp/32.png" "$tmp/48.png"
+magick "$tmp/256.png" -strip -define png:exclude-chunks=date,time "$tmp/icon.png"
 
-for entry in 'favicon.ico:assets/icons/favicon.ico' 'apple-touch-icon.png:assets/icons/apple-touch-icon.png' '256.png:internal/mcpicon/assets/icon.png'; do
+for entry in 'favicon.ico:assets/icons/favicon.ico' 'apple-touch-icon.png:assets/icons/apple-touch-icon.png' 'icon.png:internal/mcpicon/assets/icon.png'; do
   source=${entry%%:*}
   dest=${entry#*:}
   if [ "$mode" = --check ]; then
