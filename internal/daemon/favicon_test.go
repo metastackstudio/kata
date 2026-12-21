@@ -46,11 +46,28 @@ func TestFaviconUsesWebDistributionWithOrWithoutMCP(t *testing.T) {
 	}
 	t.Run("mcp-without-ui", func(t *testing.T) {
 		env := testenv.New(t, func(cfg *daemon.ServerConfig) { cfg.MCPHandler = http.NotFoundHandler() })
-		response, _ := envDoRaw(t, env, http.MethodGet, "/favicon.ico", nil, nil)
-		require.Equal(t, http.StatusNotFound, response.StatusCode)
+		for _, method := range []string{http.MethodGet, http.MethodHead} {
+			response, body := envDoRaw(t, env, method, "/favicon.ico", nil, nil)
+			require.Equal(t, http.StatusOK, response.StatusCode)
+			require.Equal(t, "image/x-icon", response.Header.Get("Content-Type"))
+			require.Equal(t, "public, max-age=86400", response.Header.Get("Cache-Control"))
+			require.Equal(t, "nosniff", response.Header.Get("X-Content-Type-Options"))
+			if method == http.MethodGet {
+				require.Equal(t, ico, body)
+			} else {
+				require.Empty(t, body)
+			}
+		}
 		response, body := envDoRaw(t, env, http.MethodGet, "/icon.png", nil, nil)
 		require.Equal(t, http.StatusOK, response.StatusCode)
 		require.Equal(t, "image/png", response.Header.Get("Content-Type"))
 		require.NotEmpty(t, body)
+	})
+	t.Run("api-only", func(t *testing.T) {
+		env := testenv.New(t)
+		for _, path := range []string{"/favicon.ico", "/icon.png"} {
+			response, _ := envDoRaw(t, env, http.MethodGet, path, nil, nil)
+			require.Equal(t, http.StatusNotFound, response.StatusCode)
+		}
 	})
 }
