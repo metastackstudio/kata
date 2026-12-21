@@ -1,4 +1,5 @@
 import { svelte, vitePreprocess } from '@sveltejs/vite-plugin-svelte'
+import { readFile as readFileCallback } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
@@ -17,19 +18,17 @@ function sharedIcons(): Plugin {
   return {
     name: 'kata-shared-icons',
     configureServer(server) {
-      server.middlewares.use(async (request, response, next) => {
+      server.middlewares.use((request, response, next) => {
         const name = request.url?.split('?')[0]?.replace(/^\//, '') as keyof typeof icons
         if (!Object.hasOwn(icons, name) || (request.method !== 'GET' && request.method !== 'HEAD'))
           return next()
         const icon = icons[name]
-        try {
-          const data = await readFile(fileURLToPath(new URL(icon[0], import.meta.url)))
+        readFileCallback(fileURLToPath(new URL(icon[0], import.meta.url)), (error, data) => {
+          if (error) return next(error)
           response.setHeader('Content-Type', icon[1])
           response.setHeader('Content-Length', data.length)
           response.end(request.method === 'HEAD' ? undefined : data)
-        } catch (error) {
-          next(error)
-        }
+        })
       })
     },
     async generateBundle() {
