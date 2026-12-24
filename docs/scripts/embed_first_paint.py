@@ -3,7 +3,7 @@
 
 The browser finds a font in a separate file only after it parses the
 stylesheet, so it can paint text in a fallback face first. This embeds every
-font that styles/site.css references as a data URL, and inlines
+font referenced under website/styles/ as a data URL, and inlines
 website/hold-first-paint.js right after each page's charset declaration so the
 page stays hidden until its stylesheets load and Chromium decodes the embedded
 fonts.
@@ -21,13 +21,13 @@ from public_markdown_sources import fail
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WEBSITE = ROOT / "website"
 CHARSET = '<meta charset="utf-8">'
-FONT_URL = re.compile(r'url\("/fonts/([A-Za-z0-9-]+\.woff2)"\)')
+FONT_URL = re.compile(r'''url\((['"])/fonts/([A-Za-z0-9-]+\.woff2)\1\)''')
 
 
 def font_data_url(match: re.Match[str]) -> str:
-    font = WEBSITE / "fonts" / match[1]
+    font = WEBSITE / "fonts" / match[2]
     if not font.is_file():
-        fail(f"styles/site.css references a missing font: {font.relative_to(ROOT)}")
+        fail(f"stylesheet references a missing font: {font.relative_to(ROOT)}")
     encoded = base64.b64encode(font.read_bytes()).decode("ascii")
     return f'url("data:font/woff2;base64,{encoded}")'
 
@@ -63,7 +63,9 @@ def main() -> None:
     if not site_dir.is_dir():
         fail(f"missing assembled site directory: {site_dir.relative_to(ROOT)}")
 
-    embed_fonts(site_dir / "styles" / "site.css")
+    for stylesheet in sorted((site_dir / "styles").glob("*.css")):
+        if "/fonts/" in stylesheet.read_text(encoding="utf-8"):
+            embed_fonts(stylesheet)
     script = (WEBSITE / "hold-first-paint.js").read_text(encoding="utf-8")
     pages = sorted(site_dir.rglob("*.html"))
     if not pages:

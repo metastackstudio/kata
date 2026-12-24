@@ -3,7 +3,11 @@
   "workspaces": ["web", "packages/*"],
   "packageManager": "bun@1.4.4",
   "devDependencies": {
+    "typeit": "^8.8.7",
     "vite-plus": "1.8.0"
+  },
+  "scripts": {
+    "website:landing": "bun run docs/website/scripts/render-landing-index.ts && bun build docs/website/scripts/landing/main.ts --outfile docs/website/scripts/landing.js --minify --target=browser"
   },
   "overrides": {
     "cross-spawn": "7.1.2",

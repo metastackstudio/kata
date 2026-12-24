@@ -1,0 +1,115 @@
+import { pixelCellSize } from "./lib/pixel-cell-size";
+import { initKataHeroLoopDemos } from "./kata-hero-loop-demo";
+import { installRepoFacts } from "../repo-facts.js";
+import { initPixelChorusBackdrop } from "./pixel-chorus-backdrop";
+import { initPufferTrain } from "./puffer-train";
+import { densityAt, noise } from "./lib/dissolve-edge";
+
+initKataHeroLoopDemos();
+installRepoFacts().catch((error) => {
+  console.warn("github api unavailable, keeping the static header", error);
+});
+initPufferTrain();
+const heroCopy = document.querySelector<HTMLElement>(".hero-copy");
+if (heroCopy) initPixelChorusBackdrop(heroCopy);
+
+const nav = document.querySelector<HTMLElement>(".hero .nav");
+const trigger = document.querySelector<HTMLButtonElement>(".ecosystem-trigger");
+const menu = document.querySelector<HTMLElement>("#ecosystem-menu");
+const setMenu = (open: boolean) => {
+  if (!trigger || !menu) return;
+  trigger.setAttribute("aria-expanded", String(open));
+  menu.hidden = !open;
+  document.querySelector(".hero")?.classList.toggle("ecosystem-open", open);
+};
+const hoverCapable = matchMedia("(hover: hover) and (pointer: fine)");
+trigger?.addEventListener("pointerenter", (event) => {
+  if (event.pointerType === "mouse" && hoverCapable.matches) setMenu(true);
+});
+trigger?.addEventListener("click", () => {
+  const open = trigger.getAttribute("aria-expanded") === "true";
+  if (open) setMenu(false);
+  else if (!hoverCapable.matches) setMenu(true);
+});
+nav?.addEventListener("pointerleave", (event) => {
+  if (event.pointerType === "mouse" && !nav.contains(document.activeElement)) setMenu(false);
+});
+nav?.addEventListener("focusout", (event) => {
+  const next = event.relatedTarget as Node | null;
+  if (next && nav.contains(next)) return;
+  queueMicrotask(() => {
+    if (!nav.contains(document.activeElement)) setMenu(false);
+  });
+});
+menu?.addEventListener("mousedown", (event) => {
+  const target = event.target as Element;
+  if (target.closest("a, button, input, select, textarea, [tabindex]:not([tabindex='-1'])")) return;
+  event.preventDefault();
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!nav?.contains(event.target as Node)) setMenu(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && trigger?.getAttribute("aria-expanded") === "true") {
+    setMenu(false);
+    trigger.focus();
+  }
+});
+document.querySelectorAll<HTMLButtonElement>("[data-ecosystem-project]").forEach((button) => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll<HTMLButtonElement>("[data-ecosystem-project]").forEach((item) =>
+      item.setAttribute("aria-pressed", String(item === button)),
+    );
+    document.querySelectorAll<HTMLElement>("[data-ecosystem-detail]").forEach((detail) => {
+      detail.hidden = detail.dataset.ecosystemDetail !== button.dataset.ecosystemProject;
+    });
+  });
+});
+
+const palette = document.querySelector<HTMLSelectElement>("[data-palette]");
+palette?.addEventListener("change", () =>
+  document.documentElement.style.setProperty("--demo-color", palette.value),
+);
+
+const edges = document.querySelectorAll<SVGSVGElement>("[data-dissolve-edge]");
+const starCanvas = document.querySelector<HTMLCanvasElement>("[data-chorus-backdrop]");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+let frame = 0;
+let firstRender = true;
+const render = () => {
+  frame = 0;
+  const cellSize = pixelCellSize(starCanvas);
+  for (const edge of edges) {
+    const rect = edge.getBoundingClientRect();
+    if (!firstRender && !reduced.matches && (rect.bottom < 0 || rect.top > innerHeight)) continue;
+    edge.setAttribute("viewBox", `0 0 ${rect.width} 130`);
+    const pixelPhase = reduced.matches ? 0 : scrollY / 80;
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    const cells: string[] = [];
+    for (let col = 0; col < Math.ceil(rect.width / cellSize); col++) {
+      for (let row = Math.floor(-20 / cellSize); row < Math.ceil(110 / cellSize); row++) {
+        const x = col * cellSize;
+        const y = row * cellSize;
+        const rank = noise(col, row);
+        const threshold = Math.max(
+          0,
+          Math.min(0.999999, rank + 0.08 * Math.sin(pixelPhase + noise(col + 137, row) * Math.PI * 2)),
+        );
+        const density = densityAt(y + cellSize / 2);
+        if (density > threshold) {
+          cells.push(`M${x} ${y + 20}h${cellSize}v${cellSize}h-${cellSize}z`);
+        }
+      }
+    }
+    path.setAttribute("d", cells.join(""));
+    edge.replaceChildren(path);
+  }
+  firstRender = false;
+};
+const schedule = () => {
+  if (!frame) frame = requestAnimationFrame(render);
+};
+addEventListener("scroll", () => { if (!reduced.matches) schedule(); }, { passive: true });
+addEventListener("resize", schedule, { passive: true });
+reduced.addEventListener("change", schedule);
+schedule();
