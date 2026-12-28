@@ -43,6 +43,60 @@ test('a card opened on a phone fills the screen with a finger-sized close button
   await expect(drawer).toBeHidden()
 })
 
+test('a phone shows a finger-sized subtask disclosure on a board parent card', async ({
+  page,
+  kata,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const credentials = await kata.launch(page)
+  const parent = await kata.seedIssue(page, credentials, { title: 'Phone parent task' })
+  const child = await kata.seedIssue(page, credentials, {
+    title: 'Phone child task',
+    links: [{ type: 'parent', to_ref: parent.uid }],
+  })
+  await page.goto(`${kata.origin}/kata?scope=${kata.projectUID}&layout=board`)
+
+  const disclosure = page.getByRole('button', { name: `Collapse subtasks of ${parent.title}` })
+  await expect(disclosure).toBeVisible()
+  const box = await disclosure.boundingBox()
+  expect(box?.width).toBeGreaterThanOrEqual(44)
+  expect(box?.height).toBeGreaterThanOrEqual(44)
+  await disclosure.click()
+  await expect(page.getByRole('button', { name: child.title, exact: true })).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: `Expand subtasks of ${parent.title}` }),
+  ).toBeVisible()
+})
+
+test('a folded board parent stays folded after reload until Expand all', async ({ page, kata }) => {
+  const credentials = await kata.launch(page)
+  const parent = await kata.seedIssue(page, credentials, { title: 'Foldable parent task' })
+  const child = await kata.seedIssue(page, credentials, {
+    title: 'Foldable child task',
+    links: [{ type: 'parent', to_ref: parent.uid }],
+  })
+  await page.goto(`${kata.origin}/kata?scope=${kata.projectUID}&layout=board`)
+  const open = page.getByRole('region', { name: /^Open,/ })
+  const childCard = open.getByRole('button', { name: child.title, exact: true })
+  await expect(childCard).toBeVisible()
+
+  await page.getByRole('button', { name: `Collapse subtasks of ${parent.title}` }).click()
+  await expect(childCard).toHaveCount(0)
+  await expect(open.getByText('1 hidden', { exact: true })).toBeVisible()
+
+  await page.reload()
+  await expect(
+    open.getByRole('button', { name: `Expand subtasks of ${parent.title}` }),
+  ).toBeVisible()
+  await expect(childCard).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Expand all tasks' }).click()
+  await expect(childCard).toBeVisible()
+  await expect(
+    open.getByRole('button', { name: `Collapse subtasks of ${parent.title}` }),
+  ).toBeVisible()
+})
+
 test('a keyboard-focused board card shows the focus ring', async ({ page, kata }) => {
   const credentials = await kata.launch(page)
   const issue = await kata.seedIssue(page, credentials, { title: 'Focusable board card' })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  ancestorIssueUIDs,
   askRecipient,
   boardColumnTitles,
   buildBoard,
@@ -9,8 +10,10 @@ import {
   defaultDoneLimit,
   isEpic,
   moveTargets,
+  parentIssueUIDs,
   planBoardMove,
   planMarkHandled,
+  staleCollapsedParents,
 } from './board'
 import type { KataTaskSummary } from './types'
 
@@ -210,6 +213,140 @@ describe('buildBoard', () => {
   it('shows a pending move in its target column', () => {
     const board = buildBoard([issue('a')], { now, pending: new Map([['a', 'in-progress']]) })
     expect(board.columns[1]!.issues.map((i) => i.uid)).toEqual(['a'])
+  })
+})
+
+describe('buildBoard folding', () => {
+  const child = (uid: string, parent: string, overrides: Partial<KataTaskSummary> = {}) =>
+    issue(uid, { parent: { uid: parent, short_id: parent }, ...overrides })
+
+  it('hides same-column descendants under a folded parent and counts them', () => {
+    const parent = issue('parent', { child_counts: { open: 2, total: 2 } })
+    const board = buildBoard([parent, child('child', 'parent'), child('grandchild', 'child')], {
+      now,
+      collapsedParents: ['parent'],
+    })
+    const open = board.columns[0]!
+
+    expect(open.issues.map((i) => i.uid)).toEqual(['parent', 'child', 'grandchild'])
+    expect(open.visibleIssues.map((i) => i.uid)).toEqual(['parent'])
+    expect([...open.foldedUIDs]).toEqual(['parent'])
+    expect([...open.hiddenUIDs].sort()).toEqual(['child', 'grandchild'])
+    expect(open.descendantCounts.get('parent')).toBe(2)
+    expect(open.descendantCounts.get('child')).toBe(1)
+    expect(open.total).toBe(3)
+  })
+
+  it('keeps cross-column children visible and still folds the parent card itself', () => {
+    const board = buildBoard(
+      [
+        issue('parent', { child_counts: { open: 1, total: 1 } }),
+        child('remote-child', 'parent', { owner: 'agent-a' }),
+      ],
+      { now, collapsedParents: ['parent'] },
+    )
+    const open = board.columns[0]!
+    const progress = board.columns[1]!
+
+    expect(open.visibleIssues.map((i) => i.uid)).toEqual(['parent'])
+    expect(open.foldedUIDs.has('parent')).toBe(true)
+    expect(open.descendantCounts.get('parent')).toBe(0)
+    expect(progress.visibleIssues.map((i) => i.uid)).toEqual(['remote-child'])
+    expect(progress.depths.get('remote-child')).toBe(0)
+  })
+
+  it('keeps an inner parent folded when its outer parent expands', () => {
+    const issues = [
+      issue('outer', { child_counts: { open: 2, total: 2 } }),
+      child('inner', 'outer', { child_counts: { open: 1, total: 1 } }),
+      child('leaf', 'inner'),
+    ]
+    const both = buildBoard(issues, { now, collapsedParents: ['outer', 'inner'] }).columns[0]!
+    expect(both.visibleIssues.map((i) => i.uid)).toEqual(['outer'])
+    expect(both.foldedUIDs.has('inner')).toBe(true)
+
+    const outerOpen = buildBoard(issues, { now, collapsedParents: ['outer', 'inner'] })
+    const outerVisible = buildBoard(issues, {
+      now,
+      collapsedParents: ['inner'],
+    }).columns[0]!
+    expect(outerVisible.visibleIssues.map((i) => i.uid)).toEqual(['outer', 'inner'])
+    expect(outerVisible.foldedUIDs.has('inner')).toBe(true)
+    expect(outerVisible.hiddenUIDs.has('leaf')).toBe(true)
+    expect(outerOpen.columns[0]!.descendantCounts.get('outer')).toBe(2)
+  })
+
+  it('temporarily reveals folded ancestors through revealParents', () => {
+    const issues = [
+      issue('parent', { child_counts: { open: 1, total: 1 } }),
+      child('child', 'parent'),
+    ]
+    const revealed = buildBoard(issues, {
+      now,
+      collapsedParents: ['parent'],
+      revealParents: ['parent'],
+    }).columns[0]!
+
+    expect(revealed.foldedUIDs.size).toBe(0)
+    expect(revealed.visibleIssues.map((i) => i.uid)).toEqual(['parent', 'child'])
+    expect(revealed.hiddenUIDs.size).toBe(0)
+  })
+
+  it('ignores stale collapsed state for cards without subtasks', () => {
+    const board = buildBoard([issue('leaf')], { now, collapsedParents: ['leaf'] }).columns[0]!
+    expect(board.foldedUIDs.size).toBe(0)
+    expect(board.visibleIssues.map((i) => i.uid)).toEqual(['leaf'])
+  })
+
+  it('pages Closed over visible rows so folded descendants do not consume page slots', () => {
+    const closed = (uid: string, hour: number, parent?: string) =>
+      issue(uid, {
+        status: 'closed',
+        closed_at: `2026-01-01T${String(hour).padStart(2, '0')}:00:00Z`,
+        ...(parent ? { parent: { uid: parent, short_id: parent } } : {}),
+      })
+    const issues = [
+      closed('parent', 10),
+      closed('old-1', 9, 'parent'),
+      closed('old-2', 8, 'parent'),
+      closed('other-1', 7),
+      closed('other-2', 6),
+      closed('other-3', 5),
+    ]
+    const done = buildBoard(issues, {
+      now,
+      doneLimit: 3,
+      collapsedParents: ['parent'],
+    }).columns[3]!
+
+    expect(done.visibleIssues.map((i) => i.uid)).toEqual(['parent', 'other-1', 'other-2'])
+    expect(done.issues).toHaveLength(3)
+    expect(done.total).toBe(6)
+  })
+})
+
+describe('board folding helpers', () => {
+  it('finds parents from child counts or parent references', () => {
+    const issues = [
+      issue('counted', { child_counts: { open: 1, total: 1 } }),
+      issue('parent-ref'),
+      issue('child', { parent: { uid: 'parent-ref', short_id: 'parent-ref' } }),
+    ]
+    expect([...parentIssueUIDs(issues)].sort()).toEqual(['counted', 'parent-ref'])
+  })
+
+  it('finds ancestor UIDs for reveal targets', () => {
+    const issues = [
+      issue('grandparent'),
+      issue('parent', { parent: { uid: 'grandparent', short_id: 'grandparent' } }),
+      issue('child', { parent: { uid: 'parent', short_id: 'parent' } }),
+    ]
+    expect([...ancestorIssueUIDs(issues, ['child'])]).toEqual(['parent', 'grandparent'])
+  })
+
+  it('identifies stale collapsed parents but leaves absent cards alone', () => {
+    const issues = [issue('parent', { child_counts: { open: 1, total: 1 } }), issue('leaf')]
+    expect(staleCollapsedParents(issues, ['parent', 'leaf', 'not-loaded'])).toEqual(['leaf'])
   })
 })
 

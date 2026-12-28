@@ -21,6 +21,8 @@
     foldText,
   } from '@kenn-io/kit-ui'
   import KanbanIcon from '@lucide/svelte/icons/square-kanban'
+  import ListChevronsDownUpIcon from '@lucide/svelte/icons/list-chevrons-down-up'
+  import ListChevronsUpDownIcon from '@lucide/svelte/icons/list-chevrons-up-down'
   import ListIcon from '@lucide/svelte/icons/list'
   import LayoutPanelLeftIcon from '@lucide/svelte/icons/layout-panel-left'
   import LayoutPanelTopIcon from '@lucide/svelte/icons/layout-panel-top'
@@ -44,7 +46,7 @@
     projectKataWorkspaceView,
     type KataCurrentView,
   } from '../lib/kata/authority'
-  import { type BoardColumnID, type BoardMovePlan } from '../lib/kata/board'
+  import { type BoardColumnID, type BoardMovePlan, type BoardTreeAction } from '../lib/kata/board'
   import { attentionViewer } from '../lib/kata/attention'
   import { TaskDrafts, type ChildParent } from '../lib/kata/taskDrafts'
   import { createKataLinkFilters, type KataLinkFilters } from '../lib/kata/linkFilters'
@@ -513,6 +515,7 @@
       : undefined
   })
   let boardRoute = $derived(route.board === true && !daemonRoute)
+  let boardTreeAction = $state.raw<BoardTreeAction | undefined>(undefined)
   const drawerOpen = $derived(boardRoute && !!route.issueUID)
   let boardIssues = $derived(
     selectedProject
@@ -585,6 +588,14 @@
         ? preferences.collapsedBoardColumns.filter((id) => id !== columnID)
         : [...preferences.collapsedBoardColumns, columnID],
     })
+  }
+
+  function updateBoardCollapsedParents(uids: string[]): void {
+    onPreferencesChange({ ...preferences, collapsedBoardParents: uids })
+  }
+
+  function setBoardTreeAction(action: BoardTreeAction | undefined): void {
+    boardTreeAction = action
   }
 
   function navigate(next: AppRoute): void {
@@ -1783,6 +1794,25 @@
         {/snippet}
         {#snippet actions()}
           {@render layoutControl()}
+          {#if boardTreeAction}
+            <div class="tree-actions" aria-label="Board tree controls">
+              <button
+                class="tree-action"
+                type="button"
+                aria-label={boardTreeAction.collapse ? 'Collapse all tasks' : 'Expand all tasks'}
+                title={boardTreeAction.collapse ? 'Collapse all tasks' : 'Expand all tasks'}
+                onclick={boardTreeAction.run}
+              >
+                {#if boardTreeAction.collapse}
+                  <ListChevronsDownUpIcon size={13} strokeWidth={2} aria-hidden="true" />
+                  <span class="action-label">Collapse all</span>
+                {:else}
+                  <ListChevronsUpDownIcon size={13} strokeWidth={2} aria-hidden="true" />
+                  <span class="action-label">Expand all</span>
+                {/if}
+              </button>
+            </div>
+          {/if}
           <DisplayMenu>
             <div class="display-menu__section">
               <div class="display-menu__title">Cards</div>
@@ -1860,6 +1890,10 @@
         onClearFilters={clearCardFilters}
         collapsedColumns={preferences.collapsedBoardColumns}
         onToggleColumn={toggleBoardColumn}
+        collapsedParents={preferences.collapsedBoardParents}
+        onCollapsedParentsChange={updateBoardCollapsedParents}
+        filtersActive={filtered}
+        onTreeActionChange={setBoardTreeAction}
       />
     {/key}
   </div>
@@ -2333,6 +2367,42 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
+  }
+
+  .tree-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .tree-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    height: 24px;
+    padding: 0 8px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .tree-action:hover,
+  .tree-action:focus-visible {
+    border-color: var(--text-muted);
+    color: var(--text-primary);
+  }
+
+  @container list (max-width: 420px) {
+    .board-header .action-label {
+      display: none;
+    }
   }
 
   .link-warning {

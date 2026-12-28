@@ -627,6 +627,67 @@ describe('AppShell', () => {
       )
     })
 
+    test('remembers folded board parents by UID and toggles the header Collapse all / Expand all', async () => {
+      const current = snapshot()
+      const parent = current.collection[0]!
+      const child = {
+        ...parent,
+        id: 2,
+        uid: '01J00000000000000000000003',
+        short_id: 'a2',
+        qualified_id: 'example-project#a2',
+        title: 'Child issue',
+      }
+      current.collection.push(child)
+      current.collection_links = [
+        {
+          id: 1,
+          from_issue_id: child.id,
+          from_issue_uid: child.uid,
+          from_qualified_id: child.qualified_id,
+          from_status: 'open',
+          to_issue_id: parent.id,
+          to_issue_uid: parent.uid,
+          to_qualified_id: parent.qualified_id,
+          to_status: 'open',
+          type: 'parent',
+          author: 'user-a',
+          created_at: '2026-08-01T12:00:00.000Z',
+        },
+      ]
+      const onPreferencesChange = vi.fn()
+      const view = render(AppShell, {
+        props: {
+          route: { kind: 'kata', projectUID, graph: false, board: true, filters },
+          snapshot: current,
+          loading: false,
+          ...mutationProps(),
+          onNavigate: vi.fn(),
+          onCreateProject: vi.fn(async () => ({ changed: true })),
+          onPreferencesChange,
+        },
+      })
+
+      const collapseAll = await screen.findByRole('button', { name: 'Collapse all tasks' })
+      expect(collapseAll.closest('.board-header')).not.toBeNull()
+      expect(screen.getByRole('region', { name: 'Issue board' }).contains(collapseAll)).toBe(false)
+      await fireEvent.click(collapseAll)
+      expect(onPreferencesChange).toHaveBeenCalledWith(
+        expect.objectContaining({ collapsedBoardParents: [parent.uid] }),
+      )
+
+      await view.rerender({
+        preferences: { ...defaultPreferences, collapsedBoardParents: [parent.uid] },
+      })
+      const expandAll = await screen.findByRole('button', { name: 'Expand all tasks' })
+      expect(expandAll.closest('.board-header')).not.toBeNull()
+      expect(screen.getByRole('region', { name: 'Issue board' }).contains(expandAll)).toBe(false)
+      await fireEvent.click(expandAll)
+      expect(onPreferencesChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ collapsedBoardParents: [] }),
+      )
+    })
+
     test('adds a card to the project from the Open column', async () => {
       const onCreateBoardIssue = vi.fn(async () => true)
       render(AppShell, {
@@ -2714,6 +2775,7 @@ describe('AppShell', () => {
           sidebarCollapsed: false,
           boardCompact: false,
           collapsedBoardColumns: [],
+          collapsedBoardParents: [],
           boardHighlightRemote: true,
         },
         onPreferencesChange,
@@ -2735,6 +2797,7 @@ describe('AppShell', () => {
       sidebarCollapsed: false,
       boardCompact: false,
       collapsedBoardColumns: [],
+      collapsedBoardParents: [],
       boardHighlightRemote: true,
     }
     await view.rerender({ preferences })
@@ -2884,6 +2947,7 @@ describe('AppShell', () => {
           collapsedGroups: [],
           boardCompact: false,
           collapsedBoardColumns: [],
+          collapsedBoardParents: [],
           boardHighlightRemote: true,
           sidebarWidth: 240,
           sidebarCollapsed: false,

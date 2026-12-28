@@ -11,6 +11,7 @@
     type MenuAnchorPoint,
   } from '@kenn-io/kit-ui'
   import CalendarIcon from '@lucide/svelte/icons/calendar'
+  import ChevronRightIcon from '@lucide/svelte/icons/chevron-right'
   import CirclePauseIcon from '@lucide/svelte/icons/circle-pause'
   import HourglassIcon from '@lucide/svelte/icons/hourglass'
   import CornerDownRightIcon from '@lucide/svelte/icons/corner-down-right'
@@ -25,6 +26,7 @@
   import { SvelteMap, SvelteSet } from 'svelte/reactivity'
 
   import {
+    ancestorIssueUIDs,
     askRecipient,
     buildBoard,
     cardMarkers,
@@ -33,10 +35,13 @@
     maxDoneLimit,
     isEpic,
     moveTargets,
+    parentIssueUIDs,
     planBoardMove,
+    staleCollapsedParents,
     type BoardColumn,
     type BoardColumnID,
     type BoardMovePlan,
+    type BoardTreeAction,
   } from '../lib/kata/board'
   import {
     attentionBadgeLabels,
@@ -119,6 +124,14 @@
     collapsedColumns?: readonly string[] | undefined
     /** Collapses or expands a column; collapse is offered for Closed and empty columns. */
     onToggleColumn?: ((columnID: BoardColumnID) => void) | undefined
+    /** Parent issue UIDs whose same-column subtasks are folded. */
+    collapsedParents?: readonly string[] | undefined
+    /** Saves the folded parent UID set when a card toggles, expands all, or auto-expands. */
+    onCollapsedParentsChange?: ((uids: string[]) => void) | undefined
+    /** Filters or search are active; matching descendants temporarily reveal folded ancestors. */
+    filtersActive?: boolean | undefined
+    /** Exposes the board's Collapse all / Expand all action for the shell header. */
+    onTreeActionChange?: ((action: BoardTreeAction | undefined) => void) | undefined
     /** Creates an issue from the Open column. */
     onAddCard?:
       | ((title: string, forceNew?: boolean) => Promise<boolean | { candidates: MatchingTask[] }>)
@@ -162,6 +175,10 @@
     compact = false,
     collapsedColumns = [],
     onToggleColumn = undefined,
+    collapsedParents = [],
+    onCollapsedParentsChange = undefined,
+    filtersActive = false,
+    onTreeActionChange = undefined,
     onAddCard = undefined,
     highlightRemoteChanges = true,
     scopeKey = '',
@@ -290,14 +307,60 @@
 
   let canMove = $derived(moveBlockedReason === undefined)
   let serverPaged = $derived(doneTotal !== undefined && onShowMoreDone !== undefined)
+  let collapsedParentSet = $derived(new Set(collapsedParents))
+  let parentUIDs = $derived(parentIssueUIDs(issues))
+  let revealParentUIDs = $derived.by(() => {
+    const targets = new SvelteSet<string>()
+    if (selectedIssueUID !== null) targets.add(selectedIssueUID)
+    if (filtersActive) for (const issue of issues) targets.add(issue.uid)
+    for (const uid of pending.keys()) targets.add(uid)
+    return ancestorIssueUIDs(issues, targets)
+  })
   let board = $derived(
     buildBoard(issues, {
       doneLimit,
       pending,
       viewer,
       doneTotal: serverPaged ? doneTotal : undefined,
+      collapsedParents: collapsedParentSet,
+      revealParents: revealParentUIDs,
     }),
   )
+  let foldedParentUIDs = $derived(
+    new Set(board.columns.flatMap((column) => [...column.foldedUIDs])),
+  )
+  let hasFoldedParents = $derived(foldedParentUIDs.size > 0)
+  let visibleExpandableParentUIDs = $derived([
+    ...new Set(
+      board.columns.flatMap((column) =>
+        column.visibleIssues.filter((issue) => parentUIDs.has(issue.uid)).map((issue) => issue.uid),
+      ),
+    ),
+  ])
+  let hasExpandableParents = $derived(visibleExpandableParentUIDs.length > 0)
+  let allExpandableParentsExpanded = $derived(
+    hasExpandableParents && visibleExpandableParentUIDs.every((uid) => !foldedParentUIDs.has(uid)),
+  )
+  $effect(() => {
+    if (!onTreeActionChange) return
+    if (!hasExpandableParents && !hasFoldedParents) {
+      onTreeActionChange(undefined)
+      return
+    }
+    const collapse = allExpandableParentsExpanded
+    onTreeActionChange({
+      collapse,
+      run: collapse ? collapseAllParents : expandAllParents,
+    })
+    return () => onTreeActionChange(undefined)
+  })
+  $effect(() => {
+    if (filtersActive || loading) return
+    const stale = staleCollapsedParents(issues, collapsedParentSet)
+    if (stale.length === 0 || !onCollapsedParentsChange) return
+    const staleSet = new Set(stale)
+    onCollapsedParentsChange(collapsedParents.filter((uid) => !staleSet.has(uid)))
+  })
   // Columns render a page of cards at a time so a project with thousands of
   // open issues does not build thousands of cards at once. Closed pages itself.
   const cardPageSize = 50
@@ -321,18 +384,50 @@
   let movedUID = $state<string | null>(null)
   let visibleColumns = $derived(
     board.columns.map((column) => {
+      if (column.id === 'done') {
+        return {
+          ...column,
+          issues: column.visibleIssues,
+          loadedCount: Math.max(column.issues.length, column.visibleIssues.length),
+        }
+      }
       const limit = cardLimit(column.id)
-      if (column.id === 'done' || column.issues.length <= limit) return column
-      const page = column.issues.slice(0, limit)
-      const moved = column.issues.findIndex((issue) => issue.uid === movedUID)
-      if (moved >= limit) page.push(column.issues[moved]!)
-      return { ...column, issues: page }
+      const visible = column.visibleIssues
+      if (visible.length <= limit)
+        return { ...column, issues: visible, loadedCount: visible.length }
+      const page = visible.slice(0, limit)
+      const moved = visible.findIndex((issue) => issue.uid === movedUID)
+      if (moved >= limit) page.push(visible[moved]!)
+      return { ...column, issues: page, loadedCount: visible.length }
     }),
   )
   let collapsedSet = $derived(new Set(collapsedColumns))
   // Narrowing empty columns helps only when other columns have cards to show.
   let boardEmpty = $derived(board.columns.every((column) => column.total === 0))
   let issuesByUID = $derived(new Map(issues.map((issue) => [issue.uid, issue])))
+  let focusedCardUID: string | null = null
+  $effect(() => {
+    void board
+    const uid = focusedCardUID
+    if (!uid) return
+    const hidden = board.columns.some((column) => column.hiddenUIDs.has(uid))
+    if (!hidden) return
+    const active = document.activeElement
+    if (active && active !== document.body && active !== document.documentElement) return
+    const seen = new SvelteSet<string>([uid])
+    let parentUID = issuesByUID.get(uid)?.parent?.uid
+    while (parentUID !== undefined && !seen.has(parentUID)) {
+      const renderedFolded = board.columns.some(
+        (column) => column.foldedUIDs.has(parentUID!) && !column.hiddenUIDs.has(parentUID!),
+      )
+      if (renderedFolded) {
+        focusDisclosure(parentUID)
+        return
+      }
+      seen.add(parentUID)
+      parentUID = issuesByUID.get(parentUID)?.parent?.uid
+    }
+  })
   // Someone else's close, not the one the form is sending.
   const completingClosed = $derived(
     completing !== null &&
@@ -350,6 +445,89 @@
 
   function canDropOn(issue: KataTaskSummary, target: BoardColumnID): boolean {
     return planBoardMove(issue, target, { viewer }) !== undefined
+  }
+
+  function toggleParent(issue: KataTaskSummary): void {
+    const column = board.columns.find((candidate) =>
+      candidate.issues.some((card) => card.uid === issue.uid),
+    )
+    const folded = board.columns.some((candidate) => candidate.foldedUIDs.has(issue.uid))
+    const count = column?.descendantCounts.get(issue.uid) ?? 0
+    if (folded) {
+      onCollapsedParentsChange?.(collapsedParents.filter((uid) => uid !== issue.uid))
+      announcement = `Expanded subtasks of ${issue.title}.`
+      return
+    }
+    if (collapsedParentSet.has(issue.uid)) {
+      // A filter or selected child is temporarily revealing this folded parent.
+      return
+    }
+    const next = [...collapsedParents.filter((uid) => uid !== issue.uid), issue.uid]
+    onCollapsedParentsChange?.(next)
+    announcement = `Collapsed subtasks of ${issue.title}${count > 0 ? `; ${count} hidden` : ''}.`
+  }
+
+  function expandAllParents(): void {
+    if (!hasFoldedParents) return
+    onCollapsedParentsChange?.([])
+    announcement = 'Expanded all subtasks.'
+  }
+
+  function collapseAllParents(): void {
+    if (visibleExpandableParentUIDs.length === 0) return
+    const next = new SvelteSet(collapsedParents)
+    for (const uid of visibleExpandableParentUIDs) next.add(uid)
+    onCollapsedParentsChange?.([...next])
+    announcement = 'Collapsed all subtasks.'
+  }
+
+  function expandAncestorsForMove(issue: KataTaskSummary, target: BoardColumnID): void {
+    const expanding = new SvelteSet<string>()
+    const seen = new SvelteSet<string>([issue.uid])
+    let parentUID = issue.parent?.uid
+    while (parentUID !== undefined && !seen.has(parentUID)) {
+      seen.add(parentUID)
+      const parent = issuesByUID.get(parentUID)
+      if (!parent || currentColumn(parent) !== target) break
+      if (collapsedParentSet.has(parent.uid)) expanding.add(parent.uid)
+      parentUID = parent.parent?.uid
+    }
+    if (expanding.size === 0 || !onCollapsedParentsChange) return
+    onCollapsedParentsChange(collapsedParents.filter((uid) => !expanding.has(uid)))
+  }
+
+  async function announceFoldCollision(
+    issue: KataTaskSummary,
+    target: BoardColumnID,
+    message: string,
+  ): Promise<void> {
+    await tick()
+    if (!collapsedParentSet.has(issue.uid)) return
+    const column = board.columns.find((candidate) => candidate.id === target)
+    if (!column || !column.foldedUIDs.has(issue.uid)) return
+    const count = column.descendantCounts.get(issue.uid) ?? 0
+    if (count <= 0) return
+    announcement = `${message}; ${count} ${count === 1 ? 'subtask is' : 'subtasks are'} folded beneath it.`
+  }
+
+  function focusDisclosure(uid: string): void {
+    queueMicrotask(() => {
+      const buttons = boardElement?.querySelectorAll<HTMLElement>('[data-disclosure-uid]') ?? []
+      for (const button of buttons) {
+        if (button.dataset.disclosureUid === uid) {
+          button.focus()
+          return
+        }
+      }
+    })
+  }
+
+  function handleBoardFocusIn(event: FocusEvent): void {
+    const target = event.target
+    if (!(target instanceof Element)) return
+    const card = target.closest<HTMLElement>('li.card')
+    const open = card?.querySelector<HTMLElement>('[data-card-uid]')
+    focusedCardUID = open?.dataset.cardUid ?? null
   }
 
   /**
@@ -444,6 +622,8 @@
     // The banner is a status region, so it carries the success message.
     announcement = ''
     highlight(issue.uid)
+    // A moved child must not disappear beneath a folded ancestor in its new column.
+    expandAncestorsForMove(issue, target)
     // Every move is one kata action, so moving the card back reverses it.
     const effects = [
       plan.clearAttention ? 'marked it handled' : '',
@@ -452,6 +632,7 @@
     showFlash(
       `Moved ${issue.title} to ${columnTitle(target)}${effects.length > 0 ? ` and ${effects.join(' and ')}` : ''}.`,
     )
+    void announceFoldCollision(issue, target, `Moved ${issue.title} to ${columnTitle(target)}`)
     return true
   }
 
@@ -571,6 +752,10 @@
       : latest?.status === 'closed'
         ? `${issue.title} was already completed.`
         : `Could not complete ${issue.title}.`
+    if (closed) {
+      expandAncestorsForMove(issue, 'done')
+      void announceFoldCollision(issue, 'done', `Completed ${issue.title}`)
+    }
     if (closed && completeFollows) void followCompleted(issue.uid)
     return closed
   }
@@ -801,6 +986,7 @@
   aria-busy={loading}
   aria-describedby={helpID}
   bind:this={boardElement}
+  onfocusin={handleBoardFocusIn}
 >
   {#if moveBlockedReason}
     <p class="board-note" id={helpID}>
@@ -811,7 +997,8 @@
     <!-- Cards also advertise the shortcuts through aria-keyshortcuts. -->
     <p class="kit-sr-only" id={helpID}>
       Drag cards between columns, or focus a card and press Alt plus Left arrow or Alt plus Right
-      arrow to move it.
+      arrow to move it. Use the subtasks disclosure button on a parent card to fold or expand its
+      same-column descendants.
     </p>
   {/if}
   <!-- Phones show one column at a time; this strip says which, and jumps to the others. -->
@@ -895,12 +1082,20 @@
             {#if column.issues.length === 0}
               <p class="column-empty">No tasks</p>
             {:else}
-              <ul class="column-cards" aria-labelledby={headingID}>
+              <ul
+                class="column-cards"
+                id={`board-column-cards-${column.id}`}
+                aria-labelledby={headingID}
+              >
                 {#each column.issues as issue (issue.uid)}
                   {@const titleID = `board-card-title-${issue.uid}`}
                   {@const metaID = `board-card-meta-${issue.uid}`}
+                  {@const foldID = `board-card-fold-${issue.uid}`}
                   {@const relationID = `board-card-relation-${issue.uid}`}
                   {@const depth = column.depths.get(issue.uid) ?? 0}
+                  {@const folded = column.foldedUIDs.has(issue.uid)}
+                  {@const disclosable = parentUIDs.has(issue.uid)}
+                  {@const hiddenCount = folded ? (column.descendantCounts.get(issue.uid) ?? 0) : 0}
                   {@const parent = issue.parent ? issuesByUID.get(issue.parent.uid) : undefined}
                   {@const extraLabels = (issue.labels ?? []).filter(
                     (label) => label !== needsReviewLabel,
@@ -911,6 +1106,7 @@
                   <!-- A lone reason with no message only repeats the badge. -->
                   {@const reasonShown =
                     !compact &&
+                    !folded &&
                     (reasons.length > 1 ||
                       reasons.some((reason) => reason.text !== attentionGroupTitles[reason.kind]))}
                   {@const deadline = deadlineOf(issue)}
@@ -921,6 +1117,7 @@
                     class:pending={pending.has(issue.uid)}
                     class:closed={issue.status === 'closed'}
                     class:child={depth > 0}
+                    class:folded
                     class:just-moved={justMoved.has(issue.uid)}
                     class:remote-change={remoteChanged.has(issue.uid)}
                     class:compact
@@ -940,7 +1137,8 @@
                         issue.parent ? relationID : '',
                         reasons.length > 0 ? `board-card-reason-${issue.uid}` : '',
                         column.id === 'attention' && canMove ? 'board-handled-hint' : '',
-                        compact ? '' : metaID,
+                        compact || folded ? '' : metaID,
+                        folded ? foldID : '',
                       ]
                         .filter(Boolean)
                         .join(' ') || undefined}
@@ -953,20 +1151,65 @@
                       onkeydown={(event) => handleCardKeydown(event, issue)}
                     ></button>
                     <div class="card-top">
+                      {#if disclosable}
+                        <button
+                          type="button"
+                          class="card-disclosure"
+                          data-disclosure-uid={issue.uid}
+                          aria-label={folded
+                            ? `Expand subtasks of ${issue.title}`
+                            : `Collapse subtasks of ${issue.title}`}
+                          aria-expanded={!folded}
+                          aria-controls={`board-column-cards-${column.id}`}
+                          title={folded
+                            ? `Expand subtasks of ${issue.title}`
+                            : `Collapse subtasks of ${issue.title}`}
+                          onclick={(event) => {
+                            event.stopPropagation()
+                            toggleParent(issue)
+                          }}
+                          onkeydown={(event) => handleCardKeydown(event, issue)}
+                        >
+                          <span class="disclosure-icon" class:open={!folded} aria-hidden="true">
+                            <ChevronRightIcon size={14} strokeWidth={2} />
+                          </span>
+                        </button>
+                      {/if}
                       <span class="card-id" title={issue.qualified_id}>{issue.short_id}</span>
                       {#if issue.priority !== undefined}
                         <span class={`card-priority priority-${issue.priority}`}
                           >P{issue.priority}</span
                         >
                       {/if}
-                      {#if compact}
-                        <span class="card-title card-title--inline" id={titleID}>{issue.title}</span
+                      {#if compact || folded}
+                        <span
+                          class="card-title card-title--inline"
+                          class:card-title--slim={folded}
+                          id={titleID}>{issue.title}</span
                         >
                       {/if}
-                      {#if showProject && !compact}
+                      {#if folded}
+                        {#if issue.child_counts && issue.child_counts.total > 0}
+                          {@const done = issue.child_counts.total - issue.child_counts.open}
+                          <span class="card-progress" title="Subtasks done">
+                            <ListTreeIcon size={11} strokeWidth={2} aria-hidden="true" />
+                            <span class="kit-sr-only">Subtasks done</span>
+                            {done}/{issue.child_counts.total}
+                          </span>
+                        {/if}
+                        {#if hiddenCount > 0}
+                          <span
+                            class="card-hidden-count"
+                            title={`${hiddenCount} hidden in this column`}
+                          >
+                            {hiddenCount} hidden
+                          </span>
+                        {/if}
+                      {/if}
+                      {#if showProject && !compact && !folded}
                         <span class="card-project">{issue.project_name}</span>
                       {/if}
-                      {#if depth === 0 && issue.parent && !compact}
+                      {#if depth === 0 && issue.parent && (!compact || folded)}
                         <!-- The parent sits in another column; name it on the card. -->
                         <span
                           class="card-parent"
@@ -982,7 +1225,7 @@
                           >{attentionBadgeLabels[reasons[0]!.kind]}</span
                         >
                       {/if}
-                      {#if isEpic(issue)}
+                      {#if isEpic(issue) && !folded}
                         <span class="card-epic">Epic</span>
                       {/if}
                     </div>
@@ -998,7 +1241,18 @@
                         >Subtask of {parent?.title ?? issue.parent.short_id}</span
                       >
                     {/if}
-                    {#if !compact}
+                    {#if folded}
+                      <span class="kit-sr-only" id={foldID}
+                        >{issue.child_counts && issue.child_counts.total > 0
+                          ? `${issue.child_counts.total - issue.child_counts.open}/${issue.child_counts.total} subtasks done`
+                          : ''}{issue.child_counts &&
+                        issue.child_counts.total > 0 &&
+                        hiddenCount > 0
+                          ? '; '
+                          : ''}{hiddenCount > 0 ? `${hiddenCount} hidden in this column` : ''}</span
+                      >
+                    {/if}
+                    {#if !compact && !folded}
                       <p class="card-title" id={titleID}>{issue.title}</p>
                     {/if}
                     {#if reasons.length > 0}
@@ -1015,7 +1269,7 @@
                         </p>
                       {/if}
                     {/if}
-                    {#if !compact}
+                    {#if !compact && !folded}
                       <div class="card-meta" id={metaID}>
                         {#if issue.status === 'closed' && closedReasonLabel(issue.closed_reason)}
                           <span class="meta">
@@ -1090,12 +1344,12 @@
                 {/each}
               </ul>
             {/if}
-            {#if column.id !== 'done' && column.total > column.issues.length}
+            {#if column.id !== 'done' && column.visibleTotal > column.issues.length}
               <button type="button" class="column-more" onclick={() => showMoreCards(column.id)}
-                >Show {Math.min(cardPageSize, column.total - column.issues.length)} more</button
+                >Show {Math.min(cardPageSize, column.visibleTotal - column.issues.length)} more</button
               >
             {/if}
-            {#if column.id === 'done' && serverPaged && column.issues.length >= maxDoneLimit && column.total > column.issues.length}
+            {#if column.id === 'done' && serverPaged && column.loadedCount >= maxDoneLimit && column.total > column.loadedCount}
               <!-- The daemon pages at most this many closed issues; Logbook lists the rest. -->
               <p class="column-more-note">
                 Showing the newest {maxDoneLimit.toLocaleString('en-US')}.
@@ -1105,8 +1359,11 @@
                   >
                 {/if}
               </p>
-            {:else if column.id === 'done' && column.total > column.issues.length}
-              {@const more = Math.min(defaultDoneLimit, column.total - column.issues.length)}
+            {:else if column.id === 'done' && (serverPaged ? column.total > column.loadedCount : column.visibleTotal > column.issues.length)}
+              {@const remaining = serverPaged
+                ? column.total - column.loadedCount
+                : column.visibleTotal - column.issues.length}
+              {@const more = Math.min(defaultDoneLimit, remaining)}
               <button
                 type="button"
                 class="column-more"
@@ -1509,6 +1766,45 @@
     outline-offset: 1px;
   }
 
+  /* Fixed leading slot in the card top row, separate from opening the card. */
+  .card-disclosure {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    flex: 0 0 auto;
+    margin-inline-start: -4px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  .card-disclosure:hover {
+    background: var(--bg-surface-hover);
+    color: var(--text-primary);
+  }
+
+  .card-disclosure:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 1px;
+  }
+
+  .disclosure-icon {
+    display: inline-flex;
+    transition: transform 120ms ease;
+  }
+
+  .disclosure-icon.open {
+    transform: rotate(90deg);
+  }
+
   .card-top,
   .card-title,
   .card-meta {
@@ -1595,6 +1891,7 @@
 
   .card-parent {
     display: inline-flex;
+    flex: 0 0 auto;
     align-items: center;
     gap: var(--space-1);
     color: var(--text-muted);
@@ -1635,6 +1932,41 @@
   .card.compact {
     gap: 0;
     padding-block: var(--space-2);
+  }
+
+  /* Folded parents: a slim one-line row, without the comfortable-mode meta row. */
+  .card.folded {
+    gap: 0;
+    padding-block: var(--space-2);
+  }
+
+  .card-title.card-title--slim {
+    flex: 1 1 auto;
+  }
+
+  .card-progress,
+  .card-hidden-count {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--font-size-2xs);
+    font-variant-numeric: tabular-nums;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+
+  .card-progress {
+    color: var(--text-muted);
+  }
+
+  .card-hidden-count {
+    padding: 0 5px;
+    border: 1px solid var(--border-default);
+    border-radius: 999px;
+    background: var(--bg-inset);
+    color: var(--text-secondary);
+    font-weight: var(--font-weight-semibold);
   }
 
   .card-title.card-title--inline {
@@ -1755,7 +2087,7 @@
     }
   }
 
-  /* Touch: a 44×44 target for the card's move menu. */
+  /* Touch: a 44×44 target for the card's move menu and subtasks disclosure. */
   @media (max-width: 640px), (pointer: coarse) {
     .card-menu {
       top: 0;
@@ -1768,7 +2100,14 @@
       padding-inline-end: 36px;
     }
 
-    .card.compact {
+    .card-disclosure {
+      width: 44px;
+      height: 44px;
+      margin-inline-start: -8px;
+    }
+
+    .card.compact,
+    .card.folded {
       min-height: 44px;
     }
   }
@@ -1951,7 +2290,8 @@
 
     .board-column,
     .card,
-    .card-menu {
+    .card-menu,
+    .disclosure-icon {
       transition: none;
     }
   }
