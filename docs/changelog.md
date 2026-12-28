@@ -1,7 +1,7 @@
 ---
 title: Changelog
 description: Release history for kata
-last_edited: 2026-12-26
+last_edited: 2026-12-28
 ---
 
 All notable changes to kata, grouped by release. Versioned releases start with
@@ -9,6 +9,11 @@ All notable changes to kata, grouped by release. Versioned releases start with
 
 ## Unreleased
 
+- Fold any board card with subtasks into a slim row to hide its same-column
+  subtasks, and use **Collapse all** or **Expand all** in the board header. The
+  browser remembers folded cards, and filters or a selected subtask temporarily
+  reveal hidden ancestors. See
+  [Work on a board](guide/web-ui.md#work-on-a-board).
 - Start the hooks for Gemini CLI, Cursor, and Qwen Code on Windows when the path
   of `kata.exe` has a space or an apostrophe, as in `C:\Users\Ann Smith`. Run
   `kata agent-hook install` for the agent again to repair existing hooks.

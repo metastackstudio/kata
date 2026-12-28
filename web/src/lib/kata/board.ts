@@ -52,10 +52,28 @@ export interface BoardColumn<T extends KataTaskSummary> {
   depths: Map<string, number>
   /** Issues that belong in the column, including any Closed hides past its limit. */
   total: number
+  /** Cards shown after column-local folding, in display order. */
+  visibleIssues: T[]
+  /** Number of visible cards before the component pages the column. */
+  visibleTotal: number
+  /** Cards hidden beneath a folded ancestor in this column. */
+  hiddenUIDs: Set<string>
+  /** Parent UIDs currently displayed as folded slim rows in this column. */
+  foldedUIDs: Set<string>
+  /** Number of in-column descendants under each card in this column. */
+  descendantCounts: Map<string, number>
 }
 
 export interface Board<T extends KataTaskSummary> {
   columns: BoardColumn<T>[]
+}
+
+/** Header action for folding or unfolding every expandable card on the board. */
+export interface BoardTreeAction {
+  /** True when every visible parent is expanded, so the action collapses them. */
+  collapse: boolean
+  /** Collapses all visible parents, or expands the stored collapsed set. */
+  run: () => void
 }
 
 /** What a move does. An empty plan never happens: no change returns undefined. */
@@ -95,6 +113,10 @@ export function buildBoard<T extends KataTaskSummary>(
     pending?: ReadonlyMap<string, BoardColumnID>
     /** Closed issues the server counted; Closed then shows every closed issue given. */
     doneTotal?: number | undefined
+    /** Parent UIDs whose same-column descendants are folded. */
+    collapsedParents?: ReadonlySet<string> | readonly string[] | undefined
+    /** Parent UIDs temporarily unfolded, along with their in-column ancestors. */
+    revealParents?: ReadonlySet<string> | readonly string[] | undefined
   } = {},
 ): Board<T> {
   const columns = boardColumnOrder.map<BoardColumn<T>>((id) => ({
@@ -103,6 +125,11 @@ export function buildBoard<T extends KataTaskSummary>(
     issues: [],
     depths: new Map(),
     total: 0,
+    visibleIssues: [],
+    visibleTotal: 0,
+    hiddenUIDs: new Set(),
+    foldedUIDs: new Set(),
+    descendantCounts: new Map(),
   }))
   const byID = new Map(columns.map((column) => [column.id, column]))
   for (const issue of issues) {
@@ -113,17 +140,159 @@ export function buildBoard<T extends KataTaskSummary>(
     column.issues.sort(column.id === 'done' ? byClosedDesc : byPriorityThenUpdated)
     column.total = column.issues.length
   }
+  const parents = parentIssueUIDs(issues)
+  const collapsed = uidSet(options.collapsedParents)
+  const reveal = uidSet(options.revealParents)
   const done = byID.get('done')!
+  const doneSorted = [...done.issues]
   if (options.doneTotal !== undefined) {
     done.total = Math.max(options.doneTotal, done.issues.length)
-  } else {
-    // Page by close time first, so a subtask nested under a newer parent
-    // never pushes a newer card off the page.
-    const limit = options.doneLimit ?? defaultDoneLimit
-    if (done.issues.length > limit) done.issues = done.issues.slice(0, limit)
   }
   for (const column of columns) nestChildren(column)
+  if (options.doneTotal === undefined) {
+    const limit = options.doneLimit ?? defaultDoneLimit
+    if (done.issues.length <= limit) {
+      applyFold(done, parents, collapsed, reveal)
+    } else {
+      applyFold(done, parents, collapsed, reveal)
+      const fullVisible = done.visibleIssues
+      const fullVisibleTotal = fullVisible.length
+      const fullDescendantCounts = done.descendantCounts
+      const visibleUIDs = new Set(fullVisible.map((issue) => issue.uid))
+      const selectedUIDs = new Set(
+        doneSorted
+          .filter((issue) => visibleUIDs.has(issue.uid))
+          .slice(0, limit)
+          .map((issue) => issue.uid),
+      )
+      // Page over visible rows so folded descendants never consume page slots,
+      // while keeping their parent's full in-column hidden count.
+      done.issues = doneSorted.filter((issue) => selectedUIDs.has(issue.uid))
+      nestChildren(done)
+      applyFold(done, parents, collapsed, reveal)
+      for (const [uid, count] of fullDescendantCounts) {
+        if (selectedUIDs.has(uid) || done.descendantCounts.has(uid)) {
+          done.descendantCounts.set(uid, count)
+        }
+      }
+      done.visibleTotal = fullVisibleTotal
+    }
+  } else {
+    applyFold(done, parents, collapsed, reveal)
+  }
+  for (const column of columns) {
+    if (column.id !== 'done') applyFold(column, parents, collapsed, reveal)
+  }
   return { columns }
+}
+
+function uidSet(value: ReadonlySet<string> | readonly string[] | undefined): Set<string> {
+  if (value === undefined) return new Set<string>()
+  return new Set<string>(value)
+}
+
+/** Parent UIDs that have subtasks, from child counts or a child's parent reference. */
+export function parentIssueUIDs(issues: readonly KataTaskSummary[]): Set<string> {
+  const parents = new Set<string>()
+  for (const issue of issues) {
+    if ((issue.child_counts?.total ?? 0) > 0) parents.add(issue.uid)
+    const parentUID = issue.parent?.uid
+    if (parentUID !== undefined && parentUID !== issue.uid) parents.add(parentUID)
+  }
+  return parents
+}
+
+/** All ancestor UIDs of the target cards that are present in the given list. */
+export function ancestorIssueUIDs(
+  issues: readonly KataTaskSummary[],
+  targetUIDs: Iterable<string>,
+): Set<string> {
+  const byUID = new Map(issues.map((issue) => [issue.uid, issue]))
+  const ancestors = new Set<string>()
+  for (const target of targetUIDs) {
+    const seen = new Set<string>([target])
+    let parentUID = byUID.get(target)?.parent?.uid
+    while (parentUID !== undefined && !seen.has(parentUID)) {
+      ancestors.add(parentUID)
+      seen.add(parentUID)
+      parentUID = byUID.get(parentUID)?.parent?.uid
+    }
+  }
+  return ancestors
+}
+
+/** Folded parent UIDs that no longer refer to a present card with subtasks. */
+export function staleCollapsedParents(
+  issues: readonly KataTaskSummary[],
+  collapsedParents: Iterable<string>,
+): string[] {
+  const present = new Set(issues.map((issue) => issue.uid))
+  const parents = parentIssueUIDs(issues)
+  const stale = new Set<string>()
+  for (const uid of collapsedParents) {
+    if (present.has(uid) && !parents.has(uid)) stale.add(uid)
+  }
+  return [...stale]
+}
+
+function applyFold<T extends KataTaskSummary>(
+  column: BoardColumn<T>,
+  parents: ReadonlySet<string>,
+  collapsed: ReadonlySet<string>,
+  reveal: ReadonlySet<string>,
+): void {
+  const inColumn = new Set(column.issues.map((issue) => issue.uid))
+  const children = new Map<string, T[]>()
+  const roots: T[] = []
+  for (const issue of column.issues) {
+    const parent = issue.parent?.uid
+    if (parent !== undefined && parent !== issue.uid && inColumn.has(parent)) {
+      const siblings = children.get(parent) ?? []
+      siblings.push(issue)
+      children.set(parent, siblings)
+    } else {
+      roots.push(issue)
+    }
+  }
+  const folded = new Set<string>()
+  for (const issue of column.issues) {
+    if (parents.has(issue.uid) && collapsed.has(issue.uid) && !reveal.has(issue.uid)) {
+      folded.add(issue.uid)
+    }
+  }
+  const descendantCounts = new Map<string, number>()
+  for (const issue of column.issues) {
+    descendantCounts.set(issue.uid, 0)
+    if (!children.has(issue.uid)) continue
+    const seen = new Set<string>([issue.uid])
+    let count = 0
+    const countChildren = (uid: string): void => {
+      for (const child of children.get(uid) ?? []) {
+        if (seen.has(child.uid)) continue
+        seen.add(child.uid)
+        count += 1
+        countChildren(child.uid)
+      }
+    }
+    countChildren(issue.uid)
+    descendantCounts.set(issue.uid, count)
+  }
+  const hidden = new Set<string>()
+  const seen = new Set<string>()
+  const visit = (issue: T, hiddenByAncestor: boolean): void => {
+    if (seen.has(issue.uid)) return
+    seen.add(issue.uid)
+    if (hiddenByAncestor) hidden.add(issue.uid)
+    const childHidden = hiddenByAncestor || folded.has(issue.uid)
+    for (const child of children.get(issue.uid) ?? []) visit(child, childHidden)
+  }
+  for (const root of roots) visit(root, false)
+  for (const issue of column.issues) visit(issue, false)
+  column.foldedUIDs = folded
+  column.hiddenUIDs = hidden
+  column.descendantCounts = descendantCounts
+  column.visibleIssues = column.issues.filter((issue) => !hidden.has(issue.uid))
+  column.visibleTotal = column.visibleIssues.length
 }
 
 export function planBoardMove(

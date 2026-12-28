@@ -1,7 +1,7 @@
 ---
 title: Web UI
 description: Browse and manage Kata projects and issues in the daemon-served browser application.
-last_edited: 2026-12-26
+last_edited: 2026-12-28
 ---
 
 # Web UI
@@ -286,6 +286,16 @@ An issue with subtasks is an epic: its card carries an **Epic** badge, and
 subtasks in the same column are listed directly under it, indented one step per
 level. A subtask whose epic sits in another column shows that epic's ID beside
 its own. Subtasks still move on their own.
+
+Any card with subtasks has a disclosure button before its ID. Collapsing it
+folds the card into a slim row with its subtask progress and how many in-column
+subtasks it hides; children in other columns stay visible. **Collapse all** and
+**Expand all** in the board header fold or unfold every expandable card. The
+browser remembers folded cards for each issue. An active filter or search, or
+selecting a hidden subtask, temporarily reveals its ancestors without clearing
+that choice. Moving a parent into a column that already holds its children
+keeps the parent folded and says how many subtasks it hides; moving a child
+under a folded parent expands that parent.
 
 Move a card by dragging it, from its actions menu (**…**, the next **Tab** stop
 after the card), or by focusing it and pressing **Alt+←** or **Alt+→**, which

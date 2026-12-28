@@ -65,6 +65,28 @@ describe('origin-local preferences', () => {
     })
   })
 
+  it('remembers folded board parents by UID, normalized and deduplicated', () => {
+    expect(loadPreferences().collapsedBoardParents).toEqual([])
+
+    savePreferences({
+      ...defaultPreferences,
+      collapsedBoardParents: ['b-uid', 'a-uid', 'b-uid'],
+    })
+
+    expect(loadPreferences().collapsedBoardParents).toEqual(['a-uid', 'b-uid'])
+    expect(JSON.parse(localStorage.getItem('kata.preferences.v1') ?? '{}')).toMatchObject({
+      collapsedBoardParents: ['a-uid', 'b-uid'],
+    })
+  })
+
+  it('ignores malformed folded board parent values', () => {
+    localStorage.setItem(
+      'kata.preferences.v1',
+      JSON.stringify({ collapsedBoardParents: ['ok', 7] }),
+    )
+    expect(loadPreferences().collapsedBoardParents).toEqual([])
+  })
+
   it('remembers turning remote-change highlights off', () => {
     savePreferences({ ...defaultPreferences, boardHighlightRemote: false })
 

@@ -196,8 +196,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
       title: 'Stuck task',
       metadata: { 'work.attention': 'stuck', 'work.attention_msg': 'Missing a credential' },
     })
+    const parent = await kata.seedIssue(page, credentials, { title: 'Parent task' })
+    await kata.seedIssue(page, credentials, {
+      title: 'Child task',
+      links: [{ type: 'parent', to_ref: parent.uid }],
+    })
     await openBoard(page, kata)
     await expect(column(page, 'Needs attention').getByText('Stuck task')).toBeVisible()
+    await page.getByRole('button', { name: `Collapse subtasks of ${parent.title}` }).click()
+    await expect(page.getByRole('button', { name: 'Child task', exact: true })).toHaveCount(0)
 
     const results = await new AxeBuilder({ page }).analyze()
     expect(results.violations).toEqual([])

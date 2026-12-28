@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dismissFlash } from '@kenn-io/kit-ui'
 
 import type { KataTaskSummary } from '../lib/kata/types'
-import { maxDoneLimit } from '../lib/kata/board'
+import { maxDoneLimit, type BoardTreeAction } from '../lib/kata/board'
 import IssueBoard from './IssueBoard.svelte'
 
 function task(overrides: Partial<KataTaskSummary>): KataTaskSummary {
@@ -1329,6 +1329,532 @@ describe('IssueBoard remote changes', () => {
 
     await waitFor(() => expect(cardOf('Triage inbox').classList).toContain('just-moved'))
     expect(cardOf('Triage inbox').classList).not.toContain('remote-change')
+  })
+})
+
+describe('IssueBoard folded subtasks', () => {
+  const parent = task({
+    id: 40,
+    uid: 'u-fold-parent',
+    short_id: 'par1',
+    qualified_id: 'example-project#par1',
+    title: 'Parent task',
+    priority: 2,
+    child_counts: { open: 1, total: 2 },
+  })
+  const child = task({
+    id: 41,
+    uid: 'u-fold-child',
+    short_id: 'chi1',
+    qualified_id: 'example-project#chi1',
+    title: 'Child task',
+    parent: { uid: 'u-fold-parent', short_id: 'par1' },
+  })
+  const grandchild = task({
+    id: 42,
+    uid: 'u-fold-grandchild',
+    short_id: 'gra1',
+    qualified_id: 'example-project#gra1',
+    title: 'Grandchild task',
+    parent: { uid: 'u-fold-child', short_id: 'chi1' },
+  })
+  const other = task({
+    id: 43,
+    uid: 'u-fold-other',
+    short_id: 'oth1',
+    qualified_id: 'example-project#oth1',
+    title: 'Other task',
+    priority: 3,
+  })
+
+  function renderCollapsible(overrides: Partial<Props> = {}) {
+    const actions: { rerender?: (next: string[]) => Promise<void> } = {}
+    const onCollapsedParentsChange = vi.fn((next: string[]) => {
+      void actions.rerender?.(next)
+    })
+    const view = render(IssueBoard, {
+      props: baseProps({ ...overrides, onCollapsedParentsChange }),
+    })
+    actions.rerender = (next) => view.rerender({ collapsedParents: next })
+    return { view, onCollapsedParentsChange }
+  }
+
+  function statusRegion(): HTMLElement {
+    return document.querySelector('.board [role="status"]') as HTMLElement
+  }
+
+  it('offers a disclosure for any parent with subtasks, even without the Epic badge', () => {
+    const plainParent = task({
+      id: 44,
+      uid: 'u-plain-parent',
+      short_id: 'pla1',
+      title: 'Plain parent',
+    })
+    const plainChild = task({
+      id: 45,
+      uid: 'u-plain-child',
+      short_id: 'plc1',
+      title: 'Plain child',
+      parent: { uid: 'u-plain-parent', short_id: 'pla1' },
+    })
+    renderBoard({ issues: [plainParent, plainChild, other] })
+
+    const parentCard = cardButton('Plain parent').closest('li')!
+    expect(within(parentCard).getByText('Plain parent')).toBeTruthy()
+    expect(within(parentCard).queryByText('Epic')).toBeNull()
+    expect(
+      within(parentCard).getByRole('button', { name: 'Collapse subtasks of Plain parent' }),
+    ).toBeTruthy()
+    const otherCard = cardButton('Other task').closest('li')!
+    expect(within(otherCard).queryByRole('button', { name: /subtasks of/ })).toBeNull()
+  })
+
+  it('places a separate disclosure button before the short ID and opens detail separately', async () => {
+    const props = renderBoard({ issues: [parent, child] })
+    const parentCard = cardButton('Parent task').closest('li')!
+    const disclosure = within(parentCard).getByRole('button', {
+      name: 'Collapse subtasks of Parent task',
+    })
+    const shortID = within(parentCard).getByText('par1')
+    expect(
+      disclosure.compareDocumentPosition(shortID) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(disclosure.getAttribute('aria-expanded')).toBe('true')
+    expect(document.getElementById(disclosure.getAttribute('aria-controls')!)).toBeTruthy()
+
+    await fireEvent.click(disclosure)
+    expect(props.onOpenIssue).not.toHaveBeenCalled()
+  })
+
+  it('shows a slim collapsed row with progress and hidden count, keyed by full UID', async () => {
+    renderBoard({ issues: [parent, child], collapsedParents: ['u-fold-parent'] })
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Expand subtasks of Parent task' })
+        .getAttribute('aria-expanded'),
+    ).toBe('false')
+    const card = within(column('Open')).getByRole('listitem')
+    expect(card.classList.contains('folded')).toBe(true)
+    expect(within(card).getByText('par1')).toBeTruthy()
+    expect(within(card).getByText('P2')).toBeTruthy()
+    expect(within(card).getByText('Parent task')).toBeTruthy()
+    expect(card.querySelector('.card-progress')?.textContent).toContain('1/2')
+    expect(card.querySelector('.card-hidden-count')?.textContent).toContain('1 hidden')
+    expect(within(column('Open')).queryByRole('button', { name: 'Child task' })).toBeNull()
+
+    cleanup()
+    renderBoard({ issues: [parent, child], collapsedParents: ['par1'] })
+    expect(within(column('Open')).getByRole('button', { name: 'Child task' })).toBeTruthy()
+    expect(within(column('Open')).getAllByRole('listitem')[0]!.classList.contains('folded')).toBe(
+      false,
+    )
+  })
+
+  it('exposes a header action to collapse and expand all without adding a toolbar row', async () => {
+    const onTreeActionChange = vi.fn()
+    const { onCollapsedParentsChange } = renderCollapsible({
+      issues: [parent, child],
+      onTreeActionChange,
+    })
+    const currentAction = () => onTreeActionChange.mock.lastCall?.[0] as BoardTreeAction | undefined
+    // The board starts fully expanded, so its header action first offers Collapse all.
+    await waitFor(() => expect(currentAction()?.collapse).toBe(true))
+    expect(screen.queryByRole('button', { name: /Collapse all|Expand all/ })).toBeNull()
+
+    currentAction()!.run()
+    expect(onCollapsedParentsChange).toHaveBeenLastCalledWith(['u-fold-parent'])
+    await waitFor(() => expect(currentAction()?.collapse).toBe(false))
+    await waitFor(() =>
+      expect(within(column('Open')).queryByRole('button', { name: 'Child task' })).toBeNull(),
+    )
+    await waitFor(() => expect(statusRegion().textContent).toContain('Collapsed all subtasks.'))
+    expect(screen.queryByRole('button', { name: /Collapse all|Expand all/ })).toBeNull()
+
+    currentAction()!.run()
+    expect(onCollapsedParentsChange).toHaveBeenLastCalledWith([])
+    await waitFor(() => expect(currentAction()?.collapse).toBe(true))
+    await waitFor(() =>
+      expect(within(column('Open')).getByRole('button', { name: 'Child task' })).toBeTruthy(),
+    )
+    await waitFor(() => expect(statusRegion().textContent).toContain('Expanded all subtasks.'))
+  })
+
+  it('omits the header tree action when no card has subtasks', async () => {
+    const onTreeActionChange = vi.fn()
+    renderBoard({ issues: [other], onTreeActionChange })
+    await waitFor(() => expect(onTreeActionChange).toHaveBeenLastCalledWith(undefined))
+  })
+
+  it('keeps an inner parent folded when its outer parent expands', async () => {
+    const outer = {
+      ...parent,
+      uid: 'u-outer',
+      short_id: 'out1',
+      title: 'Outer',
+      child_counts: { open: 2, total: 2 },
+    }
+    const inner = {
+      ...child,
+      uid: 'u-inner',
+      short_id: 'inn1',
+      title: 'Inner',
+      parent: { uid: 'u-outer', short_id: 'out1' },
+      child_counts: { open: 1, total: 1 },
+    }
+    const leaf = {
+      ...grandchild,
+      uid: 'u-leaf',
+      short_id: 'lea1',
+      title: 'Leaf',
+      parent: { uid: 'u-inner', short_id: 'inn1' },
+    }
+    const { onCollapsedParentsChange } = renderCollapsible({
+      issues: [outer, inner, leaf],
+      collapsedParents: ['u-outer', 'u-inner'],
+    })
+
+    expect(within(column('Open')).queryByRole('button', { name: 'Inner' })).toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: 'Expand subtasks of Outer' }))
+    expect(onCollapsedParentsChange).toHaveBeenLastCalledWith(['u-inner'])
+    await waitFor(() =>
+      expect(within(column('Open')).getByRole('button', { name: 'Inner' })).toBeTruthy(),
+    )
+    expect(
+      screen
+        .getByRole('button', { name: 'Expand subtasks of Inner' })
+        .getAttribute('aria-expanded'),
+    ).toBe('false')
+    expect(within(column('Open')).queryByRole('button', { name: 'Leaf' })).toBeNull()
+  })
+
+  it('temporarily reveals ancestors for filter/search matches without saving the change', async () => {
+    const { view, onCollapsedParentsChange } = renderCollapsible({
+      issues: [parent, child],
+      collapsedParents: ['u-fold-parent'],
+    })
+    expect(within(column('Open')).queryByRole('button', { name: 'Child task' })).toBeNull()
+
+    await view.rerender({ filtersActive: true })
+    expect(within(column('Open')).getByRole('button', { name: 'Child task' })).toBeTruthy()
+    expect(onCollapsedParentsChange).not.toHaveBeenCalled()
+
+    await view.rerender({ filtersActive: false })
+    expect(within(column('Open')).queryByRole('button', { name: 'Child task' })).toBeNull()
+    expect(onCollapsedParentsChange).not.toHaveBeenCalled()
+  })
+
+  it('keeps a parent collapsed while a filter hides its children', async () => {
+    const { view } = renderCollapsible({
+      issues: [parent],
+      collapsedParents: ['u-fold-parent'],
+      filtersActive: true,
+    })
+    expect(within(column('Open')).getByRole('listitem').classList.contains('folded')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Expand subtasks of Parent task' })).toBeTruthy()
+    await view.rerender({ filtersActive: false })
+  })
+
+  it('temporarily reveals ancestors of a selected hidden child', async () => {
+    const { view, onCollapsedParentsChange } = renderCollapsible({
+      issues: [parent, child],
+      collapsedParents: ['u-fold-parent'],
+    })
+    await view.rerender({ selectedIssueUID: 'u-fold-child' })
+    expect(within(column('Open')).getByRole('button', { name: 'Child task' })).toBeTruthy()
+    expect(onCollapsedParentsChange).not.toHaveBeenCalled()
+
+    await view.rerender({ selectedIssueUID: null })
+    expect(within(column('Open')).queryByRole('button', { name: 'Child task' })).toBeNull()
+  })
+
+  it('keeps cross-column children visible and counts only in-column hidden descendants', () => {
+    const cross = {
+      ...child,
+      id: 46,
+      uid: 'u-cross-child',
+      short_id: 'cro1',
+      title: 'Cross column child',
+      owner: 'user-b',
+      parent: { uid: 'u-fold-parent', short_id: 'par1' },
+    }
+    renderBoard({
+      issues: [parent, child, cross],
+      collapsedParents: ['u-fold-parent'],
+    })
+
+    const parentCard = within(column('Open')).getByRole('listitem')
+    expect(parentCard.querySelector('.card-hidden-count')?.textContent).toContain('1 hidden')
+    const crossCard = within(column('In progress')).getByRole('listitem')
+    expect(within(crossCard).getByText('par1').closest('.card-parent')).toBeTruthy()
+    expect(crossCard.getAttribute('data-depth')).toBe('0')
+  })
+
+  it('preserves a parent collapse when it moves and keeps children left behind visible', async () => {
+    const view = render(IssueBoard, { props: baseProps({ issues: [parent, child] }) })
+    const moved = { ...parent, owner: 'user-a' }
+    const onCollapsedParentsChange = vi.fn((next: string[]) => {
+      void view.rerender({ collapsedParents: next })
+    })
+    const onMoveIssue = vi.fn(async (): Promise<boolean> => {
+      await view.rerender({ issues: [moved, child] })
+      return true
+    })
+    await view.rerender({
+      collapsedParents: ['u-fold-parent'],
+      onMoveIssue,
+      onCollapsedParentsChange,
+    })
+
+    await fireEvent.keyDown(
+      screen.getByRole('button', { name: 'Expand subtasks of Parent task' }),
+      { key: 'ArrowRight', altKey: true },
+    )
+    await waitFor(() => expect(onMoveIssue).toHaveBeenCalledOnce())
+    expect(onCollapsedParentsChange).not.toHaveBeenCalledWith([])
+    await waitFor(() =>
+      expect(
+        within(column('In progress')).getByRole('button', { name: 'Parent task' }),
+      ).toBeTruthy(),
+    )
+    expect(within(column('In progress')).getByRole('listitem').classList.contains('folded')).toBe(
+      true,
+    )
+    expect(within(column('Open')).getByRole('button', { name: 'Child task' })).toBeTruthy()
+    expect(within(column('Open')).getByRole('listitem').classList.contains('folded')).toBe(false)
+  })
+
+  it('announces and flashes a folded parent moved into a column holding its children', async () => {
+    const inProgressChild = { ...child, owner: 'user-b' }
+    const view = render(IssueBoard, {
+      props: baseProps({ issues: [parent, inProgressChild] }),
+    })
+    const movedParent = { ...parent, owner: 'user-a' }
+    const onCollapsedParentsChange = vi.fn()
+    const onMoveIssue = vi.fn(async (): Promise<boolean> => {
+      await view.rerender({ issues: [movedParent, inProgressChild] })
+      return true
+    })
+    await view.rerender({
+      collapsedParents: ['u-fold-parent'],
+      onMoveIssue,
+      onCollapsedParentsChange,
+    })
+
+    await fireEvent.keyDown(cardButton('Parent task'), { key: 'ArrowRight', altKey: true })
+    await waitFor(() => expect(onMoveIssue).toHaveBeenCalledOnce())
+    await waitFor(() =>
+      expect(
+        within(column('In progress')).getByRole('button', { name: 'Parent task' }),
+      ).toBeTruthy(),
+    )
+    const card = within(column('In progress')).getByRole('listitem')
+    expect(card.classList.contains('folded')).toBe(true)
+    expect(card.classList.contains('just-moved')).toBe(true)
+    expect(card.querySelector('.card-hidden-count')?.textContent).toContain('1 hidden')
+    expect(within(column('In progress')).queryByRole('button', { name: 'Child task' })).toBeNull()
+    await waitFor(() => expect(statusRegion().textContent).toMatch(/folded beneath it/i))
+    expect(onCollapsedParentsChange).not.toHaveBeenCalledWith([])
+  })
+
+  it('auto-expands the collapsed ancestor chain when a child moves into it', async () => {
+    const grandparent = task({
+      id: 47,
+      uid: 'u-grandparent',
+      short_id: 'gpa1',
+      title: 'Grandparent',
+      owner: 'user-b',
+      child_counts: { open: 1, total: 1 },
+    })
+    const inProgressParent = task({
+      id: 48,
+      uid: 'u-in-progress-parent',
+      short_id: 'ipp1',
+      title: 'In progress parent',
+      owner: 'user-b',
+      child_counts: { open: 1, total: 1 },
+      parent: { uid: 'u-grandparent', short_id: 'gpa1' },
+    })
+    const movingChild = task({
+      id: 49,
+      uid: 'u-moving-child',
+      short_id: 'mov1',
+      title: 'Moving child',
+      parent: { uid: 'u-in-progress-parent', short_id: 'ipp1' },
+    })
+    const view = render(IssueBoard, {
+      props: baseProps({ issues: [grandparent, inProgressParent, movingChild] }),
+    })
+    const onCollapsedParentsChange = vi.fn((next: string[]) => {
+      void view.rerender({ collapsedParents: next })
+    })
+    const onMoveIssue = vi.fn(async (): Promise<boolean> => {
+      await view.rerender({
+        issues: [grandparent, inProgressParent, { ...movingChild, owner: 'user-a' }],
+      })
+      return true
+    })
+    await view.rerender({
+      collapsedParents: ['u-grandparent', 'u-in-progress-parent'],
+      onMoveIssue,
+      onCollapsedParentsChange,
+    })
+    expect(
+      within(column('In progress')).queryByRole('button', { name: 'In progress parent' }),
+    ).toBeNull()
+
+    await fireEvent.keyDown(cardButton('Moving child'), { key: 'ArrowRight', altKey: true })
+    await waitFor(() => expect(onCollapsedParentsChange).toHaveBeenLastCalledWith([]))
+    await waitFor(() =>
+      expect(
+        within(column('In progress')).getByRole('button', { name: 'Moving child' }),
+      ).toBeTruthy(),
+    )
+    expect(within(column('In progress')).getByRole('button', { name: 'Grandparent' })).toBeTruthy()
+    expect(
+      within(column('In progress')).getByRole('button', { name: 'In progress parent' }),
+    ).toBeTruthy()
+  })
+
+  it('does not auto-expand on a remotely added child and updates the hidden count', async () => {
+    const view = render(IssueBoard, { props: baseProps({ issues: [parent, child] }) })
+    const onCollapsedParentsChange = vi.fn()
+    await view.rerender({
+      collapsedParents: ['u-fold-parent'],
+      onCollapsedParentsChange,
+    })
+    const remoteChild = task({
+      id: 50,
+      uid: 'u-remote-child',
+      short_id: 'rem1',
+      title: 'Remote child',
+      parent: { uid: 'u-fold-parent', short_id: 'par1' },
+    })
+
+    await view.rerender({ issues: [parent, child, remoteChild] })
+    const card = within(column('Open')).getByRole('listitem')
+    expect(card.classList.contains('folded')).toBe(true)
+    expect(card.querySelector('.card-hidden-count')?.textContent).toContain('2 hidden')
+    expect(onCollapsedParentsChange).not.toHaveBeenCalled()
+  })
+
+  it('ignores and drops stale collapse state for a leaf card when no filter hides children', async () => {
+    const leaf = task({ id: 51, uid: 'u-leaf', short_id: 'lea1', title: 'Leaf task' })
+    const view = render(IssueBoard, { props: baseProps({ issues: [leaf] }) })
+    const onCollapsedParentsChange = vi.fn()
+    await view.rerender({
+      collapsedParents: ['u-leaf'],
+      onCollapsedParentsChange,
+    })
+
+    await waitFor(() => expect(onCollapsedParentsChange).toHaveBeenCalledWith([]))
+    const card = within(column('Open')).getByRole('listitem')
+    expect(card.classList.contains('folded')).toBe(false)
+    expect(within(card).queryByRole('button', { name: /subtasks of/ })).toBeNull()
+  })
+
+  it('does not prune stale collapse state while a filter is active', async () => {
+    const leaf = task({
+      id: 52,
+      uid: 'u-filter-leaf',
+      short_id: 'flf1',
+      title: 'Filtered leaf',
+    })
+    const onCollapsedParentsChange = vi.fn()
+    const view = render(IssueBoard, {
+      props: baseProps({
+        issues: [leaf],
+        collapsedParents: ['u-filter-leaf'],
+        filtersActive: true,
+      }),
+    })
+    await view.rerender({ onCollapsedParentsChange })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(onCollapsedParentsChange).not.toHaveBeenCalled()
+
+    await view.rerender({ filtersActive: false })
+    await waitFor(() => expect(onCollapsedParentsChange).toHaveBeenCalledWith([]))
+  })
+
+  it('pages over visible rows so folded descendants do not consume page slots', async () => {
+    const pageParent = task({
+      id: 60,
+      uid: 'u-page-parent',
+      short_id: 'pgp1',
+      title: 'Paged parent',
+      priority: 0,
+      child_counts: { open: 10, total: 10 },
+    })
+    const hiddenChildren = Array.from({ length: 10 }, (_, n) =>
+      task({
+        id: 61 + n,
+        uid: `u-page-child-${n}`,
+        short_id: `pgc${n}`,
+        title: `Paged child ${n}`,
+        parent: { uid: 'u-page-parent', short_id: 'pgp1' },
+      }),
+    )
+    const others = Array.from({ length: 50 }, (_, n) =>
+      task({
+        id: 100 + n,
+        uid: `u-page-other-${n}`,
+        short_id: `pgo${n}`,
+        title: `Paged other ${n}`,
+        priority: 1,
+      }),
+    )
+    renderCollapsible({
+      issues: [pageParent, ...hiddenChildren, ...others],
+      collapsedParents: ['u-page-parent'],
+    })
+
+    expect(column('Open').getAttribute('aria-label')).toBe('Open, 61 cards')
+    expect(within(column('Open')).getAllByRole('listitem')).toHaveLength(50)
+    await fireEvent.click(within(column('Open')).getByRole('button', { name: 'Show 1 more' }))
+    await waitFor(() => expect(within(column('Open')).getAllByRole('listitem')).toHaveLength(51))
+  })
+
+  it('keeps the disclosure and slim row usable in compact mode', () => {
+    renderBoard({
+      issues: [parent, child],
+      collapsedParents: ['u-fold-parent'],
+      compact: true,
+    })
+    const card = within(column('Open')).getByRole('listitem')
+    expect(
+      within(card).getByRole('button', { name: 'Expand subtasks of Parent task' }),
+    ).toBeTruthy()
+    expect(within(card).queryByRole('button', { name: 'Child task' })).toBeNull()
+    expect(card.querySelector('.card-top .card-progress')?.textContent).toContain('1/2')
+    expect(card.querySelector('.card-top .card-hidden-count')?.textContent).toContain('1 hidden')
+    expect(card.querySelector('.card-meta')).toBeNull()
+  })
+
+  it('skips hidden cards in arrow navigation and keeps Alt moves on the disclosure', async () => {
+    const props = renderBoard({
+      issues: [parent, child, other],
+      collapsedParents: ['u-fold-parent'],
+    })
+    cardButton('Parent task').focus()
+    await fireEvent.keyDown(cardButton('Parent task'), { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(cardButton('Other task'))
+
+    const disclosure = screen.getByRole('button', { name: 'Expand subtasks of Parent task' })
+    await fireEvent.keyDown(disclosure, { key: 'ArrowRight', altKey: true })
+    expect(props.onMoveIssue).toHaveBeenCalledWith(parent, { claim: true })
+  })
+
+  it('returns focus to the disclosure if a focused descendant becomes hidden', async () => {
+    const view = render(IssueBoard, { props: baseProps({ issues: [parent, child] }) })
+    cardButton('Child task').focus()
+    expect(document.activeElement).toBe(cardButton('Child task'))
+
+    await view.rerender({ collapsedParents: ['u-fold-parent'] })
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Expand subtasks of Parent task' }),
+      ),
+    )
   })
 })
 
