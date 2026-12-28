@@ -1203,9 +1203,10 @@
                         {#if hiddenCount > 0}
                           <span
                             class="card-hidden-count"
+                            aria-label={`${hiddenCount} hidden in this column`}
                             title={`${hiddenCount} hidden in this column`}
                           >
-                            {hiddenCount} hidden
+                            {hiddenCount} <span class="hidden-count-word">hidden</span>
                           </span>
                         {/if}
                       {/if}
@@ -1711,6 +1712,8 @@
     background: var(--bg-surface);
     box-shadow: var(--shadow-sm);
     cursor: pointer;
+    container-type: inline-size;
+    container-name: card;
     transition:
       border-color 120ms ease,
       box-shadow 120ms ease,
@@ -1986,6 +1989,14 @@
     background: var(--bg-inset);
     color: var(--text-secondary);
     font-weight: var(--font-weight-semibold);
+  }
+
+  @media (max-width: 640px), (pointer: coarse) {
+    @container card (max-width: 460px) {
+      .hidden-count-word {
+        display: none;
+      }
+    }
   }
 
   .card-title.card-title--inline {

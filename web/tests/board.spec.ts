@@ -87,6 +87,30 @@ test('a phone shows a finger-sized subtask disclosure on a board parent card', a
   ).toBe('none')
 })
 
+test('a narrow phone shortens the folded hidden count to its number', async ({ page, kata }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const credentials = await kata.launch(page)
+  const parent = await kata.seedIssue(page, credentials, { title: 'Compact hidden count parent' })
+  await kata.seedIssue(page, credentials, {
+    title: 'Compact hidden count child',
+    links: [{ type: 'parent', to_ref: parent.uid }],
+  })
+  await page.goto(`${kata.origin}/kata?scope=${kata.projectUID}&layout=board`)
+  await page.getByRole('button', { name: `Collapse subtasks of ${parent.title}` }).click()
+
+  const pill = page.locator('.card.folded .card-hidden-count')
+  const word = pill.locator('.hidden-count-word')
+  const text = () =>
+    pill.evaluate((element) => (element as HTMLElement).innerText.replace(/\s+/g, ' ').trim())
+  await expect(word).toBeHidden()
+  expect(await text()).toBe('1')
+  await expect(pill).toHaveAttribute('aria-label', '1 hidden in this column')
+
+  await page.setViewportSize({ width: 570, height: 844 })
+  await expect(word).toBeVisible()
+  expect(await text()).toBe('1 hidden')
+})
+
 test('a folded board parent stays folded after reload until Expand all', async ({ page, kata }) => {
   const credentials = await kata.launch(page)
   const parent = await kata.seedIssue(page, credentials, { title: 'Foldable parent task' })
