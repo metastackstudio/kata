@@ -16,23 +16,28 @@ if (heroCopy) initPixelChorusBackdrop(heroCopy);
 const nav = document.querySelector<HTMLElement>(".hero .nav");
 const trigger = document.querySelector<HTMLButtonElement>(".ecosystem-trigger");
 const menu = document.querySelector<HTMLElement>("#ecosystem-menu");
-const setMenu = (open: boolean) => {
+let menuPinned = false;
+const isMenuOpen = () => trigger?.getAttribute("aria-expanded") === "true";
+const setMenu = (open: boolean, pinned = false) => {
   if (!trigger || !menu) return;
+  menuPinned = open && pinned;
   trigger.setAttribute("aria-expanded", String(open));
   menu.hidden = !open;
   document.querySelector(".hero")?.classList.toggle("ecosystem-open", open);
 };
 const hoverCapable = matchMedia("(hover: hover) and (pointer: fine)");
 trigger?.addEventListener("pointerenter", (event) => {
-  if (event.pointerType === "mouse" && hoverCapable.matches) setMenu(true);
+  if (event.pointerType === "mouse" && hoverCapable.matches && !isMenuOpen()) setMenu(true);
 });
 trigger?.addEventListener("click", () => {
-  const open = trigger.getAttribute("aria-expanded") === "true";
-  if (open) setMenu(false);
-  else if (!hoverCapable.matches) setMenu(true);
+  if (!isMenuOpen()) setMenu(true, true);
+  else if (!menuPinned) menuPinned = true;
+  else setMenu(false);
 });
 nav?.addEventListener("pointerleave", (event) => {
-  if (event.pointerType === "mouse" && !nav.contains(document.activeElement)) setMenu(false);
+  if (event.pointerType === "mouse" && !menuPinned && !nav.contains(document.activeElement)) {
+    setMenu(false);
+  }
 });
 nav?.addEventListener("focusout", (event) => {
   const next = event.relatedTarget as Node | null;
@@ -50,9 +55,9 @@ document.addEventListener("pointerdown", (event) => {
   if (!nav?.contains(event.target as Node)) setMenu(false);
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && trigger?.getAttribute("aria-expanded") === "true") {
+  if (event.key === "Escape" && isMenuOpen()) {
     setMenu(false);
-    trigger.focus();
+    trigger?.focus();
   }
 });
 document.querySelectorAll<HTMLButtonElement>("[data-ecosystem-project]").forEach((button) => {
