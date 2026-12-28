@@ -11,6 +11,7 @@
     type MenuAnchorPoint,
   } from '@kenn-io/kit-ui'
   import CalendarIcon from '@lucide/svelte/icons/calendar'
+  import ChevronDownIcon from '@lucide/svelte/icons/chevron-down'
   import ChevronRightIcon from '@lucide/svelte/icons/chevron-right'
   import CirclePauseIcon from '@lucide/svelte/icons/circle-pause'
   import HourglassIcon from '@lucide/svelte/icons/hourglass'
@@ -1161,17 +1162,19 @@
                             : `Collapse subtasks of ${issue.title}`}
                           aria-expanded={!folded}
                           aria-controls={`board-column-cards-${column.id}`}
-                          title={folded
-                            ? `Expand subtasks of ${issue.title}`
-                            : `Collapse subtasks of ${issue.title}`}
+                          title={folded ? 'Expand subtasks' : 'Collapse subtasks'}
                           onclick={(event) => {
                             event.stopPropagation()
                             toggleParent(issue)
                           }}
                           onkeydown={(event) => handleCardKeydown(event, issue)}
                         >
-                          <span class="disclosure-icon" class:open={!folded} aria-hidden="true">
-                            <ChevronRightIcon size={14} strokeWidth={2} />
+                          <span class="disclosure-icon" aria-hidden="true">
+                            {#if folded}
+                              <ChevronRightIcon size={14} strokeWidth={2} />
+                            {:else}
+                              <ChevronDownIcon size={14} strokeWidth={2} />
+                            {/if}
                           </span>
                         </button>
                       {/if}
@@ -1779,30 +1782,46 @@
     margin-inline-start: -4px;
     padding: 0;
     border: 0;
-    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text-muted);
     cursor: pointer;
     pointer-events: auto;
   }
 
-  .card-disclosure:hover {
+  /* The hover surface stays icon-sized inside a finger-sized hit target. */
+  .disclosure-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: var(--radius-sm);
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
+  @media (hover: hover) {
+    .card-disclosure:hover .disclosure-icon {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+  }
+
+  .card-disclosure:active .disclosure-icon {
     background: var(--bg-surface-hover);
     color: var(--text-primary);
   }
 
   .card-disclosure:focus-visible {
+    outline: none;
+  }
+
+  .card-disclosure:focus-visible .disclosure-icon {
+    background: var(--bg-surface-hover);
+    color: var(--text-primary);
     outline: var(--focus-ring);
     outline-offset: 1px;
-  }
-
-  .disclosure-icon {
-    display: inline-flex;
-    transition: transform 120ms ease;
-  }
-
-  .disclosure-icon.open {
-    transform: rotate(90deg);
   }
 
   .card-top,
@@ -1981,6 +2000,16 @@
     white-space: nowrap;
   }
 
+  /* The slim row already has the progress count and hidden pill beside it;
+     dropping the tree glyph keeps more of the title readable. */
+  .card.folded .card-progress :global(svg) {
+    display: none;
+  }
+
+  .card.folded .card-title.card-title--inline {
+    font-size: var(--font-size-xs);
+  }
+
   .card.compact .card-epic {
     margin-inline-start: 0;
   }
@@ -2104,6 +2133,11 @@
       width: 44px;
       height: 44px;
       margin-inline-start: -8px;
+    }
+
+    .card-disclosure .disclosure-icon {
+      width: 28px;
+      height: 28px;
     }
 
     .card.compact,

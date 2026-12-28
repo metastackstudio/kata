@@ -61,11 +61,30 @@ test('a phone shows a finger-sized subtask disclosure on a board parent card', a
   const box = await disclosure.boundingBox()
   expect(box?.width).toBeGreaterThanOrEqual(44)
   expect(box?.height).toBeGreaterThanOrEqual(44)
+
+  // The hover surface stays around the glyph instead of painting the whole tap target.
+  const surface = disclosure.locator('.disclosure-icon')
+  expect(await surface.evaluate((element) => getComputedStyle(element).transform)).toBe('none')
+  await disclosure.hover()
+  const surfaceBox = await surface.boundingBox()
+  expect(surfaceBox?.width).toBeLessThanOrEqual(28)
+  expect(surfaceBox?.height).toBeLessThanOrEqual(28)
+  await expect
+    .poll(() => surface.evaluate((element) => getComputedStyle(element).backgroundColor))
+    .not.toBe('rgba(0, 0, 0, 0)')
+  expect(await disclosure.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+    'rgba(0, 0, 0, 0)',
+  )
+
   await disclosure.click()
   await expect(page.getByRole('button', { name: child.title, exact: true })).toHaveCount(0)
-  await expect(
-    page.getByRole('button', { name: `Expand subtasks of ${parent.title}` }),
-  ).toBeVisible()
+  const expand = page.getByRole('button', { name: `Expand subtasks of ${parent.title}` })
+  await expect(expand).toBeVisible()
+  expect(
+    await expand
+      .locator('.disclosure-icon')
+      .evaluate((element) => getComputedStyle(element).transform),
+  ).toBe('none')
 })
 
 test('a folded board parent stays folded after reload until Expand all', async ({ page, kata }) => {
