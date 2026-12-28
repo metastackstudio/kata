@@ -16,28 +16,26 @@ if (heroCopy) initPixelChorusBackdrop(heroCopy);
 const nav = document.querySelector<HTMLElement>(".hero .nav");
 const trigger = document.querySelector<HTMLButtonElement>(".ecosystem-trigger");
 const menu = document.querySelector<HTMLElement>("#ecosystem-menu");
-let menuPinned = false;
+let hoverPreview = false;
 const isMenuOpen = () => trigger?.getAttribute("aria-expanded") === "true";
-const setMenu = (open: boolean, pinned = false) => {
+const setMenu = (open: boolean, preview = false) => {
   if (!trigger || !menu) return;
-  menuPinned = open && pinned;
+  hoverPreview = open && preview;
   trigger.setAttribute("aria-expanded", String(open));
   menu.hidden = !open;
   document.querySelector(".hero")?.classList.toggle("ecosystem-open", open);
 };
 const hoverCapable = matchMedia("(hover: hover) and (pointer: fine)");
 trigger?.addEventListener("pointerenter", (event) => {
-  if (event.pointerType === "mouse" && hoverCapable.matches && !isMenuOpen()) setMenu(true);
+  if (event.pointerType === "mouse" && hoverCapable.matches && !isMenuOpen()) setMenu(true, true);
 });
 trigger?.addEventListener("click", () => {
-  if (!isMenuOpen()) setMenu(true, true);
-  else if (!menuPinned) menuPinned = true;
+  if (!isMenuOpen()) setMenu(true);
+  else if (hoverPreview) hoverPreview = false;
   else setMenu(false);
 });
 nav?.addEventListener("pointerleave", (event) => {
-  if (event.pointerType === "mouse" && !menuPinned && !nav.contains(document.activeElement)) {
-    setMenu(false);
-  }
+  if (event.pointerType === "mouse") setMenu(false);
 });
 nav?.addEventListener("focusout", (event) => {
   const next = event.relatedTarget as Node | null;
