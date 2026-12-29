@@ -54,6 +54,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Manrope";
+  src: url("/fonts/Manrope-Variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
   --ink: #0a0a0a;
@@ -66,7 +74,7 @@
   --muted: #a3a3a3;
   --dim: #6b6b6b;
   --body: "Inter", system-ui, sans-serif;
-  --header: "Satoshi", "Inter", system-ui, sans-serif;
+  --header: "Satoshi", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   background: var(--ink);
   color: var(--text);
@@ -1027,7 +1035,7 @@ dialog img {
    landing page body class. */
 
 .landing-page {
-  --header: "Satoshi", "Inter", system-ui, sans-serif;
+  --header: "Satoshi", system-ui, sans-serif;
   --kata-accent: #62d7ee;
   --polymer-texture: url("/assets/polymer-grain.png");
   --polymer-size: 71.68px;
@@ -1119,6 +1127,11 @@ dialog img {
   line-height: normal;
 }
 
+.landing-page .kata-loop-placards a {
+  color: inherit;
+  text-decoration: none;
+}
+
 .landing-page .loop-study--focus-refined {
   color: #25343a;
 }
@@ -1161,7 +1174,7 @@ dialog img {
   display: flex;
   justify-content: space-between;
   gap: 20px;
-  font: 9px/1.45 var(--mono);
+  font: 9px monospace;
   letter-spacing: 0.15em;
   color: #83999d;
 }
@@ -1268,12 +1281,15 @@ dialog img {
   color: #d5eeee;
 }
 
-.landing-page .stage-switch:active .stage-key {
+.landing-page .stage-switch:active .stage-key,
+.landing-page .stage-switch[aria-pressed="true"]:active .stage-key {
   transform: translateY(3px);
   background: linear-gradient(#354046, #343f44);
   box-shadow:
     inset 0 3px 5px #20292c,
-    0 1px 2px #839292;
+    inset 1px 0 2px #59666a,
+    0 1px 2px #839292,
+    0 4px 8px transparent;
 }
 
 .landing-page .stage-switch[aria-pressed="true"] .stage-key {
@@ -1368,7 +1384,7 @@ dialog img {
   padding: 15px 21px;
   border-bottom: 1px solid #3d5868;
   color: #94b9c4;
-  font: 10px/1.5 var(--mono);
+  font: 10px monospace;
   letter-spacing: 0.09em;
 }
 
@@ -1380,7 +1396,7 @@ dialog img {
 .landing-page .terminal-body {
   min-height: 190px;
   padding: 24px 25px 20px;
-  font: 13px/1.65 var(--mono);
+  font: 13px/1.65 monospace;
 }
 
 .landing-page .terminal-label {
@@ -1405,7 +1421,7 @@ dialog img {
 
 .landing-page .command-line code {
   color: #f0fcff;
-  font-family: var(--mono);
+  font-family: monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1434,7 +1450,7 @@ dialog img {
 .landing-page .terminal-note {
   margin-top: 22px;
   color: #8bacb8;
-  font: 11px/1.65 var(--mono);
+  font: 11px/1.65 monospace;
 }
 
 .landing-page .terminal-foot {
@@ -1459,7 +1475,7 @@ dialog img {
   border-radius: 4px;
   background: none;
   color: #b7e6f0;
-  font: 9px var(--mono);
+  font: 9px monospace;
   letter-spacing: 0.09em;
   cursor: pointer;
   transition:
@@ -1589,9 +1605,7 @@ dialog img {
 .landing-page .hero-footer-links a,
 .landing-page .hero-footer-links button {
   color: inherit;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
+  text-decoration: none;
 }
 
 .landing-page .hero-footer-links button {
@@ -1625,7 +1639,7 @@ dialog img {
 .landing-page .install-intro h4 {
   margin: 0 0 7px;
   color: #25343a;
-  font-family: var(--header);
+  font-family: var(--body);
   font-size: 30px;
   font-weight: 700;
   letter-spacing: -0.05em;
@@ -1635,7 +1649,6 @@ dialog img {
   margin: 0;
   color: #7a9094;
   font-size: 14px;
-  line-height: 1.5;
 }
 
 .landing-page .install {
@@ -1715,7 +1728,8 @@ dialog img {
     inset 1px 0 2px #59666a;
 }
 
-.landing-page .os-switch:active .stage-key {
+.landing-page .os-switch:active .stage-key,
+.landing-page .os-switch[aria-pressed="true"]:active .stage-key {
   background: linear-gradient(#354046, #343f44);
   box-shadow:
     inset 0 3px 5px #20292c,
@@ -1747,7 +1761,7 @@ dialog img {
   min-width: 0;
   padding: 0 15px;
   color: #f0fcff;
-  font-family: var(--mono);
+  font-family: monospace;
   font-size: 13px;
   overflow-wrap: anywhere;
 }
@@ -1760,13 +1774,13 @@ dialog img {
   align-self: stretch;
   padding: 0 13px;
   border: 0;
-  border-radius: 0 6px 6px 0;
+  border-radius: 6px;
   background: linear-gradient(135deg, #404a50, #293338 70%, #252e33);
   box-shadow:
     inset 0 1px 1px #78888d,
     inset 1px 0 2px #59666a;
-  color: #c5d4d4;
-  font: 11px var(--mono);
+  color: #f0fcff;
+  font: 11px monospace;
   cursor: pointer;
   transition:
     transform 0.14s ease,
@@ -1797,7 +1811,7 @@ dialog img {
   top: calc(100% + 8px);
   right: 0;
   color: #4a6b70;
-  font: 10px/1.3 var(--mono);
+  font: 10px/1.3 monospace;
   white-space: nowrap;
 }
 
@@ -1809,7 +1823,7 @@ dialog img {
   padding: 40px 46px;
   border-radius: 28px;
   color: #26383c;
-  font-family: var(--body);
+  font-family: "Manrope", Arial, sans-serif;
 }
 
 .landing-page .instrument-top {
@@ -1819,7 +1833,7 @@ dialog img {
   padding-bottom: 30px;
   border-bottom: 1px solid #cbd9da;
   color: #789093;
-  font: 700 10px/1.4 var(--mono);
+  font: 700 10px/1.4 ui-monospace, monospace;
   letter-spacing: 0.1em;
 }
 
@@ -1858,7 +1872,7 @@ dialog img {
 .landing-page .instrument-copy h2 {
   max-width: none;
   margin: 22px 0;
-  font-family: var(--header);
+  font-family: "Satoshi", Arial, sans-serif;
   font-size: clamp(42px, 5.2vw, 72px);
   font-weight: 600;
   line-height: 0.98;
@@ -1872,7 +1886,7 @@ dialog img {
 
 .landing-page .legend,
 .landing-page .display-foot {
-  font: 700 10px/1.4 var(--mono);
+  font: 700 10px/1.4 ui-monospace, monospace;
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
@@ -1974,7 +1988,7 @@ dialog img {
 .landing-page .metrics span {
   display: block;
   color: #82989a;
-  font: 700 10px var(--mono);
+  font: 700 10px ui-monospace, monospace;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -1982,7 +1996,7 @@ dialog img {
 .landing-page .metrics strong {
   display: block;
   margin-top: 12px;
-  font: 600 clamp(23px, 3vw, 38px) var(--mono);
+  font: 600 clamp(23px, 3vw, 38px) ui-monospace, monospace;
   letter-spacing: -0.06em;
   white-space: nowrap;
 }
@@ -2003,7 +2017,8 @@ dialog img {
   border-radius: 22px;
   background: #f3f8f7;
   color: #26383c;
-  font-family: var(--body);
+  font-family: "Manrope", Arial, sans-serif;
+  line-height: normal;
   box-shadow: 0 24px 70px #102f2c55;
 }
 
@@ -2022,7 +2037,7 @@ dialog img {
   min-width: 0;
   max-width: none;
   margin: 0;
-  font-family: var(--header);
+  font-family: "Satoshi", Arial, sans-serif;
   font-size: 30px;
   letter-spacing: -0.04em;
 }
@@ -2068,7 +2083,7 @@ dialog img {
 @media (max-width: 1100px) {
   .landing-page .stage-rail {
     justify-content: flex-start;
-    padding: 4px 16px 20px;
+    padding: 0 16px 20px;
     overflow-x: auto;
     scrollbar-width: thin;
   }
@@ -2095,10 +2110,6 @@ dialog img {
 }
 
 @media (max-width: 760px) {
-  .landing-page .kata-loop-placards {
-    padding-bottom: clamp(2.25rem, 9vw, 3.25rem);
-  }
-
   .landing-page .hero-body {
     padding: 25px 20px 20px;
     border-radius: 26px;
@@ -2113,7 +2124,8 @@ dialog img {
   }
 
   .landing-page .stage-rail {
-    padding: 4px 12px 20px;
+    gap: 8px;
+    padding: 0 12px 20px;
   }
 
   .landing-page .terminal-top,
@@ -2146,7 +2158,9 @@ dialog img {
     flex-wrap: wrap;
     justify-content: flex-end;
   }
+}
 
+@media (max-width: 600px) {
   .landing-page .query-instrument {
     padding: 26px 22px;
     border-radius: 22px;
@@ -2192,20 +2206,8 @@ dialog img {
     display: none;
   }
 
-  .landing-page .hero-kana {
-    width: 42px;
-  }
-
-  .landing-page .hero-copy h1 {
-    font-size: clamp(34px, 10.5vw, 46px);
-  }
-
   .landing-page .hero-primary-links {
     justify-content: flex-end;
-  }
-
-  .landing-page .terminal-rim {
-    --terminal-rim-thickness: 16px;
   }
 }
 

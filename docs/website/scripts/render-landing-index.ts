@@ -298,7 +298,7 @@ const html = `<!doctype html>
               <span class="hero-kana" role="img" aria-label="カタ"></span>
             </div>
             <div class="hero-copy">
-              <h1 id="hero-title">The issue tracker that's <br>part of the agent loop<span>.</span></h1>
+              <h1 id="hero-title">The issue tracker that's<br>part of the agent loop<span>.</span></h1>
               <p>Local-first issue tracking for coding agents and the humans steering them.</p>
             </div>
             <div class="demo-layout">
