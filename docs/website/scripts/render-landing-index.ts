@@ -239,25 +239,27 @@ const html = `<!doctype html>
               <h1>The issue tracker that's part of the <span>agent loop</span>.</h1>
               <p class="lede">Local-first issue tracking for coding agents and the humans steering them. Keep the work moving, right where the work happens.</p>
             </div>
-            <div class="terminal" id="loop">
+            <div class="terminal-shadow"><div class="terminal" id="loop">
               <div class="terminal-top"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>THE OPERATING LOOP / LIVE PREVIEW</span><span>LOCAL DAEMON ●</span></div>
               <div class="stage-rail" role="group" aria-label="Choose a stage of the operating loop">${stageButtons}</div>
               <div class="terminal-body"><div class="terminal-command"><span>$</span> <code data-command>${stages[0]!.command}</code><pre data-result>${stages[0]!.result}</pre></div><div class="terminal-foot"><span data-note>${stages[0]!.note}</span><button type="button" data-replay>↻ Replay</button></div></div>
-            </div>
-            <div class="actions"><a class="button button-dark" href="/guide/">Walk the kata ↗</a><a class="button button-outline" href="/docs/">Read the docs ↗</a></div>
+            </div></div>
+            <div class="actions"><a class="button button-dark" href="/guide/"><span class="button-face">Walk the kata <span aria-hidden="true">↗</span></span></a><a class="button button-outline" href="/docs/"><span class="button-face"><span>Read the docs</span><span aria-hidden="true">↗</span></span></a></div>
           </div>
-          <section class="install" id="install"><div><h2>Ready when <span>you are.</span></h2><p>One Go binary. No runtime dependencies. Bring your work into the loop.</p></div><div class="install-panel"><div class="os-rail" role="group" aria-label="Choose an operating system">${osButtons}</div><div class="install-command"><code><span data-install-prompt>$</span> <span data-install-code>brew install kata</span></code><button type="button" data-copy>Copy</button></div><a href="/docs/get-started/install/">All install options ↗</a></div></section>
+          <section class="install" id="install"><div><h2>Ready when <span>you are.</span></h2><p>One Go binary. No runtime dependencies. Bring your work into the loop.</p></div><div class="install-shadow"><div class="install-panel"><div class="os-rail" role="group" aria-label="Choose an operating system">${osButtons}</div><div class="install-command"><code><span data-install-prompt>$</span> <span data-install-code>brew install kata</span></code><button type="button" data-copy>Copy</button></div><a href="/docs/get-started/install/">All install options ↗</a></div></div></section>
         </div>
       </section>
       <section class="details" id="advantage"><div class="detail-heading"><p class="eyebrow">THE LOCAL ADVANTAGE / 01</p><h2>More happens <span>locally.</span></h2><p>In the time it takes one GitHub Issues API request to return, Kata can complete approximately 61 daemon queries.</p></div><div class="metrics"><div><span>GITHUB ISSUES API</span><strong>250 <small>ms</small></strong></div><div><span>KATA DAEMON QUERY</span><strong>4.1 <small>ms</small></strong></div><div><span>MINIMAL ROUND TRIP</span><strong>0.07 <small>ms</small></strong></div></div><p class="benchmark">Measured 2026-09-01 on an Apple M5 Max MacBook Pro: p50 of 200 Unix-socket round trips and 30 CLI invocations per command against a 330-issue project on kata v0.15.1, and GitHub&apos;s REST issues list (<code>per_page=50</code>) from the same machine over a warm connection.</p></section>
       <footer><a class="footer-brand" href="#top">kata <span>カタ</span></a><p>Local-first issue tracking for the working loop.</p><div><a href="/index.md">Markdown ↗</a><a href="/llms.txt">llms.txt ↗</a><a href="https://github.com/kenn-io/kata">GitHub ↗</a><a href="/docs/">Docs ↗</a></div><small>Copyright 2026 Kenn Software LLC. Open source under MIT.</small></footer>
       <div class="puffer-field" aria-hidden="true"><canvas data-puffer-train></canvas></div>
     </main>
-    <aside class="pixel-controls" aria-label="Color controls">
+    <aside class="pixel-controls" aria-label="Demo controls">
+      <div class="pixel-controls-heading"><span>DEMO CONTROLS</span></div>
       <label class="pixel-style-label" for="palette">Color pairing</label>
       <select id="palette" data-palette>
         ${paletteOptions}
       </select>
+      <label class="pixel-match-label"><input type="checkbox" data-match-star-pixels> Match divider pixels to stars</label>
     </aside>
     <script type="module" src="/scripts/landing.js"></script>
   </body>
