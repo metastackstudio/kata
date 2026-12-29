@@ -219,6 +219,105 @@ const metricCells = metrics
   )
   .join("");
 
+const ecosystemProjects = [
+  {
+    mark: "カ",
+    name: "Kata",
+    description: "Give agents a shared, persistent place to track the work.",
+    href: "https://katatracker.com/",
+    image: "/assets/screenshots/web-ui/workspace.png",
+    alt: "Kata product preview",
+  },
+  {
+    mark: "A",
+    name: "AgentsView",
+    description: "Explore your coding agent sessions, activity, and costs in one searchable archive.",
+    href: "https://agentsview.io/",
+    image: "/assets/kenn-menu-shots/agentsview.png",
+    alt: "AgentsView product preview",
+  },
+  {
+    mark: "R",
+    name: "roborev",
+    description: "Review commits in the background using the coding agents you already run.",
+    href: "https://roborev.io/",
+    image: "/assets/kenn-menu-shots/roborev.png",
+    alt: "roborev product preview",
+  },
+  {
+    mark: "F",
+    name: "Kenn Forge",
+    description: "A local console for pull request triage, review, and agent workspaces.",
+    href: "https://forge.kenn.io/",
+    image: "/assets/kenn-menu-shots/forge.png",
+    alt: "Kenn Forge product preview",
+  },
+  {
+    mark: "D",
+    name: "docbank",
+    description: "Keep documents, photos, email, and recordings searchable on your machine.",
+    href: "https://docbank.ai/",
+    image: "/assets/kenn-menu-shots/docbank.png",
+    alt: "docbank product preview",
+  },
+  {
+    mark: "M",
+    name: "msgvault",
+    description: "Bring your messages and communications into an agent-accessible record.",
+    href: "https://msgvault.io/",
+    image: "/assets/kenn-menu-shots/msgvault.png",
+    alt: "msgvault product preview",
+  },
+];
+
+const ecosystemArrow =
+  '<svg class="ecosystem-arrow" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9 9 3M4.5 3H9v4.5"/></svg>';
+
+const ecosystemTabs = ecosystemProjects
+  .map(
+    (project, index) =>
+      `<button type="button" data-ecosystem-project="${index}" aria-pressed="${
+        index === 0 ? "true" : "false"
+      }" aria-controls="ecosystem-detail-${index}"><span class="ecosystem-icon" aria-hidden="true">${escapeHtml(
+        project.mark,
+      )}</span><span>${escapeHtml(project.name)}</span>${ecosystemArrow}</button>`,
+  )
+  .join("");
+
+const ecosystemDetails = ecosystemProjects
+  .map(
+    (project, index) =>
+      `<div class="ecosystem-detail" id="ecosystem-detail-${index}" data-ecosystem-detail="${index}"${
+        index === 0 ? "" : " hidden"
+      }><div class="ecosystem-copy"><span class="ecosystem-detail-mark" aria-hidden="true">${escapeHtml(
+        project.mark,
+      )}</span><h2>${escapeHtml(project.name)}</h2><p>${escapeHtml(project.description)}</p><a href="${escapeHtml(
+        project.href,
+      )}">Explore ${escapeHtml(project.name)} ${ecosystemArrow}</a></div><img src="${escapeHtml(
+        project.image,
+      )}" width="640" height="320" alt="${escapeHtml(
+        project.alt,
+      )}" loading="lazy" decoding="async" /></div>`,
+  )
+  .join("");
+
+const ecosystemMenu = `      <div class="ecosystem-menu" id="ecosystem-menu" hidden>
+        <div class="ecosystem-panel">
+          <div class="ecosystem-top">
+            <span>THE KENN ECOSYSTEM</span>
+            <a href="https://kenn.io/">KENN.IO ${ecosystemArrow}</a>
+          </div>
+          <div class="ecosystem-explorer">
+            <div class="ecosystem-projects" role="group" aria-label="Choose a project">
+              ${ecosystemTabs}
+            </div>
+            <div class="ecosystem-details" aria-live="polite">
+              ${ecosystemDetails}
+            </div>
+          </div>
+        </div>
+      </div>`;
+
 const first = stages[0];
 const html = `<!doctype html>
 <html lang="en">
@@ -260,7 +359,7 @@ const html = `<!doctype html>
     ></div>
 
     <header class="site-header">
-      <a class="wordmark" href="/"><img class="mark" src="/favicon.svg" alt="" width="24" height="24">kata <span class="kana" role="img" aria-label="カタ"></span></a>
+      <button class="wordmark ecosystem-trigger" type="button" aria-expanded="false" aria-controls="ecosystem-menu"><img class="mark" src="/favicon.svg" alt="" width="24" height="24">kata <span class="kana" role="img" aria-label="カタ"></span><span class="sr-only">Toggle Kenn projects</span></button>
       <nav aria-label="Primary navigation">
         <a href="/guide/">Guide</a>
         <a href="/docs/">Docs</a>
@@ -313,6 +412,7 @@ const html = `<!doctype html>
           </span>
         </a>
       </nav>
+${ecosystemMenu}
     </header>
 
     <main id="main">

@@ -2325,3 +2325,418 @@ dialog img {
     filter: contrast(var(--polymer-contrast, 1));
   }
 }
+
+/* --------------------------------------------------- ecosystem navbar */
+
+body.landing-page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  background: rgb(4 10 13 / 32%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition: opacity 220ms ease;
+}
+
+body.landing-page.ecosystem-open::before {
+  opacity: 1;
+}
+
+.landing-page .site-header {
+  position: relative;
+  z-index: 35;
+  border-bottom: 0;
+}
+
+.landing-page button.wordmark {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+.landing-page button.wordmark .kana {
+  transition: color 0.14s ease;
+}
+
+.landing-page button.wordmark:hover .kana,
+.landing-page button.wordmark[aria-expanded="true"] .kana {
+  color: var(--kata-accent);
+}
+
+.landing-page button.wordmark:focus-visible {
+  outline: 2px solid var(--kata-accent-soft);
+  outline-offset: 4px;
+}
+
+.landing-page .ecosystem-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 2;
+}
+
+.landing-page .ecosystem-menu[hidden],
+.landing-page .ecosystem-detail[hidden] {
+  display: none;
+}
+
+.landing-page .ecosystem-panel {
+  position: relative;
+  isolation: isolate;
+  max-height: calc(100dvh - 6rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #b9cdd0;
+  border-radius: 38px;
+  background: linear-gradient(135deg, #fff 0%, #f3f7f7 55%, #dfe9ea 100%);
+  box-shadow:
+    inset 2px 2px 2px #fff,
+    inset -2px -3px 5px #beced0,
+    0 28px 70px rgb(0 0 0 / 55%);
+  color: #25343a;
+  font-family: var(--body);
+}
+
+.landing-page .ecosystem-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: var(--polymer-texture);
+  background-size: var(--polymer-size, 256px) var(--polymer-size, 256px);
+  opacity: var(--polymer-intensity, 0.35);
+  mix-blend-mode: var(--polymer-blend, multiply);
+  filter: contrast(var(--polymer-contrast, 1));
+}
+
+.landing-page .ecosystem-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 30px;
+  border-bottom: 1px solid #cbd9da;
+  color: #789093;
+  font: 700 10px/1.4 var(--mono);
+  letter-spacing: 0.12em;
+}
+
+.landing-page .ecosystem-top a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #486b69;
+  text-decoration: none;
+  transition: color 0.14s ease;
+}
+
+.landing-page .ecosystem-top a:hover {
+  color: #25343a;
+}
+
+.landing-page .ecosystem-explorer {
+  display: grid;
+  grid-template-columns: minmax(190px, 23%) minmax(0, 1fr);
+}
+
+.landing-page .ecosystem-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 14px 18px 20px;
+  border-right: 1px solid #cbd9da;
+}
+
+.landing-page .ecosystem-projects button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #4a656a;
+  font: 400 13px/1.25 var(--body);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color 0.14s ease,
+    border-color 0.14s ease,
+    background 0.14s ease;
+}
+
+.landing-page .ecosystem-projects button:hover {
+  background: rgb(37 52 58 / 6%);
+  color: #25343a;
+}
+
+.landing-page .ecosystem-projects button[aria-pressed="true"] {
+  border-color: color-mix(in oklch, var(--kata-accent) 55%, #a9c0c4);
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklch, var(--kata-accent) 20%, #fff),
+    color-mix(in oklch, var(--kata-accent) 7%, #f3f7f7)
+  );
+  box-shadow: inset 0 1px 0 #fff;
+  color: #25343a;
+}
+
+.landing-page .ecosystem-icon,
+.landing-page .ecosystem-detail-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #404a50, #293338 70%, #252e33);
+  box-shadow:
+    inset 0 1px 1px #78888d,
+    inset 1px 0 2px #59666a,
+    0 2px 4px #8b999966;
+  color: var(--kata-accent-soft);
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.landing-page .ecosystem-icon {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+
+.landing-page .ecosystem-arrow {
+  display: block;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  margin-left: auto;
+  color: #8ba0a1;
+  transition: color 0.14s ease;
+}
+
+.landing-page .ecosystem-copy > a .ecosystem-arrow {
+  color: #eaffff;
+}
+
+.landing-page .ecosystem-projects button:hover .ecosystem-arrow,
+.landing-page .ecosystem-projects button[aria-pressed="true"] .ecosystem-arrow,
+.landing-page .ecosystem-top a:hover .ecosystem-arrow {
+  color: var(--kata-accent-deep);
+}
+
+.landing-page .ecosystem-details {
+  min-width: 0;
+  padding: 28px 30px;
+}
+
+.landing-page .ecosystem-detail:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: 28px;
+}
+
+.landing-page .ecosystem-copy {
+  min-width: 0;
+}
+
+.landing-page .ecosystem-detail-mark {
+  width: 46px;
+  height: 46px;
+  font-size: 20px;
+}
+
+.landing-page .ecosystem-copy h2 {
+  max-width: none;
+  margin: 16px 0 8px;
+  color: #25343a;
+  font-family: var(--header);
+  font-size: clamp(24px, 2.2vw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+
+.landing-page .ecosystem-copy p {
+  max-width: 36ch;
+  margin: 0 0 18px;
+  color: #5c787c;
+  font-family: var(--body);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+.landing-page .ecosystem-copy > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #404a50, #293338 70%, #252e33);
+  box-shadow:
+    inset 0 1px 1px #78888d,
+    inset 1px 0 2px #59666a,
+    0 5px 5px #8b999966,
+    0 8px 12px #a8b4b166;
+  color: #eaffff;
+  font: 500 14px/1 var(--body);
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  transition:
+    transform 0.14s ease,
+    box-shadow 0.14s ease,
+    filter 0.14s ease,
+    color 0.14s ease;
+}
+
+.landing-page .ecosystem-copy > a:hover {
+  color: #eaffff;
+  filter: brightness(1.13);
+}
+
+.landing-page .ecosystem-copy > a:active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 3px 5px #20292c88,
+    0 1px 2px #839292;
+}
+
+.landing-page .ecosystem-detail img {
+  display: block;
+  width: 100%;
+  max-height: 250px;
+  aspect-ratio: 2 / 1;
+  border: 1px solid #b9cdd0;
+  border-radius: 10px;
+  background: #0a1116;
+  object-fit: cover;
+  object-position: left top;
+  box-shadow:
+    0 14px 30px rgb(96 120 136 / 32%),
+    0 2px 4px rgb(96 120 136 / 22%);
+}
+
+.landing-page .ecosystem-top a:focus-visible,
+.landing-page .ecosystem-projects button:focus-visible,
+.landing-page .ecosystem-copy > a:focus-visible {
+  outline: 2px solid var(--kata-accent-deep);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .landing-page .ecosystem-panel {
+    max-height: calc(100dvh - 5.5rem);
+  }
+
+  .landing-page .ecosystem-explorer {
+    grid-template-columns: minmax(118px, 37%) minmax(0, 1fr);
+  }
+
+  .landing-page .ecosystem-projects {
+    padding: 12px 8px 18px 12px;
+  }
+
+  .landing-page .ecosystem-projects button {
+    gap: 7px;
+    padding: 7px 6px;
+    font-size: 12px;
+  }
+
+  .landing-page .ecosystem-icon {
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
+  }
+
+  .landing-page .ecosystem-projects .ecosystem-arrow {
+    display: none;
+  }
+
+  .landing-page .ecosystem-details {
+    padding: 16px 16px 20px;
+  }
+
+  .landing-page .ecosystem-detail:not([hidden]) {
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 14px;
+  }
+
+  .landing-page .ecosystem-detail-mark {
+    width: 38px;
+    height: 38px;
+    font-size: 17px;
+  }
+
+  .landing-page .ecosystem-copy h2 {
+    margin-top: 12px;
+    font-size: 23px;
+  }
+
+  .landing-page .ecosystem-copy p {
+    margin-bottom: 14px;
+    font-size: 13px;
+  }
+
+  .landing-page .ecosystem-copy > a {
+    gap: 8px;
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+
+  .landing-page .ecosystem-detail img {
+    max-height: 130px;
+    border-radius: 8px;
+  }
+
+  .landing-page .ecosystem-top {
+    padding: 14px 20px;
+    font-size: 9px;
+  }
+}
+
+@media (max-width: 420px) {
+  .landing-page .ecosystem-projects button {
+    gap: 6px;
+    padding: 6px 4px;
+    font-size: 11px;
+  }
+
+  .landing-page .ecosystem-icon {
+    width: 22px;
+    height: 22px;
+    font-size: 10px;
+  }
+
+  .landing-page .ecosystem-copy > a {
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.landing-page::before,
+  .landing-page button.wordmark .kana,
+  .landing-page .ecosystem-top a,
+  .landing-page .ecosystem-projects button,
+  .landing-page .ecosystem-arrow,
+  .landing-page .ecosystem-copy > a {
+    transition: none;
+  }
+}

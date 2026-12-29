@@ -347,6 +347,100 @@ function installBenchmarkDialog() {
   dialog.addEventListener("close", () => trigger.focus());
 }
 
+/* ------------------------------------------------ ecosystem menu */
+
+function installEcosystemMenu() {
+  const header = document.querySelector(".site-header");
+  const trigger = header?.querySelector(".ecosystem-trigger");
+  const menu = header?.querySelector("#ecosystem-menu");
+  if (
+    !(header instanceof HTMLElement) ||
+    !(trigger instanceof HTMLButtonElement) ||
+    !(menu instanceof HTMLElement)
+  ) {
+    return;
+  }
+
+  let hoverPreview = false;
+  const isOpen = () => trigger.getAttribute("aria-expanded") === "true";
+  const setOpen = (open, preview = false) => {
+    hoverPreview = open && preview;
+    trigger.setAttribute("aria-expanded", String(open));
+    menu.hidden = !open;
+    header.classList.toggle("ecosystem-open", open);
+    document.body.classList.toggle("ecosystem-open", open);
+  };
+
+  const hoverCapable = window.matchMedia("(hover: hover) and (pointer: fine)");
+
+  trigger.addEventListener("pointerenter", (event) => {
+    if (event.pointerType === "mouse" && hoverCapable.matches && !isOpen()) {
+      setOpen(true, true);
+    }
+  });
+
+  trigger.addEventListener("click", () => {
+    if (!isOpen()) {
+      setOpen(true);
+    } else if (hoverPreview) {
+      hoverPreview = false;
+    } else {
+      setOpen(false);
+    }
+  });
+
+  header.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse") setOpen(false);
+  });
+
+  header.addEventListener("focusout", (event) => {
+    const next = event.relatedTarget;
+    if (next instanceof Node && header.contains(next)) return;
+    queueMicrotask(() => {
+      if (!header.contains(document.activeElement)) setOpen(false);
+    });
+  });
+
+  menu.addEventListener("mousedown", (event) => {
+    if (!(event.target instanceof Element)) return;
+    if (
+      event.target.closest(
+        "a, button, input, select, textarea, [tabindex]:not([tabindex='-1'])",
+      )
+    ) {
+      return;
+    }
+    event.preventDefault();
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    if (event.target instanceof Node && !header.contains(event.target)) setOpen(false);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && isOpen()) {
+      setOpen(false);
+      trigger.focus();
+    }
+  });
+
+  const projectButtons = [...menu.querySelectorAll("[data-ecosystem-project]")];
+  const details = [...menu.querySelectorAll("[data-ecosystem-detail]")];
+  for (const button of projectButtons) {
+    if (!(button instanceof HTMLButtonElement)) continue;
+    button.addEventListener("click", () => {
+      const selected = button.dataset.ecosystemProject;
+      for (const item of projectButtons) {
+        item.setAttribute("aria-pressed", String(item === button));
+      }
+      for (const detail of details) {
+        if (!(detail instanceof HTMLElement)) continue;
+        detail.hidden = detail.dataset.ecosystemDetail !== selected;
+      }
+    });
+  }
+}
+
 /* ------------------------------------------------- palette demo control */
 
 function installPaletteControls() {
@@ -1055,6 +1149,7 @@ installCopyButtons();
 installMarkdownCopyButtons();
 installHeroLoop();
 installBenchmarkDialog();
+installEcosystemMenu();
 installPaletteControls();
 installDotFieldStorm();
 installRepoFacts().catch((error) => {
