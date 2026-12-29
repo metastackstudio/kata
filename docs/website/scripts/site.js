@@ -347,6 +347,21 @@ function installBenchmarkDialog() {
   dialog.addEventListener("close", () => trigger.focus());
 }
 
+/* ------------------------------------------------- palette demo control */
+
+function installPaletteControls() {
+  const select = document.querySelector("[data-palette]");
+  const landing = document.querySelector(".landing-page");
+  if (!(select instanceof HTMLSelectElement) || !(landing instanceof HTMLElement)) return;
+
+  const applyPalette = () => {
+    landing.style.setProperty("--kata-accent", select.value);
+  };
+
+  select.addEventListener("change", applyPalette);
+  applyPalette();
+}
+
 /* -------------------------------------------------- dot-field storm bg */
 
 const DOT_FIELD_CLICK_BURST_MS = 5000;
@@ -1040,6 +1055,7 @@ installCopyButtons();
 installMarkdownCopyButtons();
 installHeroLoop();
 installBenchmarkDialog();
+installPaletteControls();
 installDotFieldStorm();
 installRepoFacts().catch((error) => {
   console.warn("github api unavailable, keeping the static header", error);

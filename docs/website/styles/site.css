@@ -1037,6 +1037,9 @@ dialog img {
 .landing-page {
   --header: "Satoshi", system-ui, sans-serif;
   --kata-accent: #62d7ee;
+  --kata-accent-ink: color-mix(in oklch, var(--kata-accent) 78%, #16363a);
+  --kata-accent-deep: color-mix(in oklch, var(--kata-accent) 45%, #0d2f34);
+  --kata-accent-soft: color-mix(in oklch, var(--kata-accent) 55%, #fff);
   --polymer-texture: url("/assets/polymer-grain.png");
   --polymer-size: 71.68px;
   --polymer-intensity: 0.05;
@@ -1185,7 +1188,7 @@ dialog img {
 
 .landing-page .hero-top i {
   font-style: normal;
-  color: #51bcb2;
+  color: var(--kata-accent-ink);
 }
 
 .landing-page .hero-copy {
@@ -1299,16 +1302,16 @@ dialog img {
     inset 1px 0 2px #59666a,
     0 5px 5px #8b9999,
     0 7px 12px #a8b4b1,
-    0 4px 8px #a2e8f499;
+    0 4px 8px color-mix(in oklch, var(--kata-accent) 60%, transparent);
 }
 
 .landing-page .stage-switch:active .stage-light,
 .landing-page .stage-switch[aria-pressed="true"] .stage-light {
-  background: #d9ffff;
+  background: color-mix(in oklch, var(--kata-accent) 30%, #fff);
   box-shadow:
-    0 0 4px #a7faff,
-    0 0 10px #62d7ee,
-    0 0 18px #8ceaff;
+    0 0 4px color-mix(in oklch, var(--kata-accent) 55%, #fff),
+    0 0 10px var(--kata-accent),
+    0 0 18px color-mix(in oklch, var(--kata-accent) 65%, #fff);
 }
 
 .landing-page .stage-switch:focus-visible,
@@ -1316,7 +1319,7 @@ dialog img {
 .landing-page .terminal-replay:focus-visible,
 .landing-page .info:focus-visible,
 .landing-page .popup-head button:focus-visible {
-  outline: 2px solid #9de6df;
+  outline: 2px solid var(--kata-accent-soft);
   outline-offset: 4px;
 }
 
@@ -1390,7 +1393,7 @@ dialog img {
 
 .landing-page .terminal-top b {
   margin-right: 7px;
-  color: #68e4f0;
+  color: var(--kata-accent);
 }
 
 .landing-page .terminal-body {
@@ -1416,7 +1419,7 @@ dialog img {
 }
 
 .landing-page .prompt {
-  color: #6ae8f4;
+  color: var(--kata-accent);
 }
 
 .landing-page .command-line code {
@@ -1429,7 +1432,7 @@ dialog img {
 .landing-page .command-line code.is-typing::after {
   content: "▍";
   margin-left: 1px;
-  color: #6ae8f4;
+  color: var(--kata-accent);
   animation: kata-cursor 1s steps(2) infinite;
 }
 
@@ -1441,7 +1444,7 @@ dialog img {
 
 .landing-page .terminal-body pre {
   margin: 8px 0 0;
-  color: #92ecf8;
+  color: color-mix(in oklch, var(--kata-accent) 60%, #f2fdff);
   font: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1582,7 +1585,7 @@ dialog img {
 .landing-page .hero-footer-links a:focus-visible,
 .landing-page .hero-footer-links button:focus-visible,
 .landing-page .install-options:focus-visible {
-  outline: 2px solid #2f6f78;
+  outline: 2px solid var(--kata-accent-deep);
   outline-offset: 3px;
 }
 
@@ -1767,7 +1770,7 @@ dialog img {
 }
 
 .landing-page .install--grouped .install-prompt {
-  color: #6ae8f4;
+  color: var(--kata-accent);
 }
 
 .landing-page .install--grouped > button {
@@ -1801,7 +1804,7 @@ dialog img {
 }
 
 .landing-page .install--grouped > button:focus-visible {
-  outline: 2px solid #9de6df;
+  outline: 2px solid var(--kata-accent-soft);
   outline-offset: 3px;
 }
 
@@ -1857,7 +1860,7 @@ dialog img {
 
 .landing-page .info:focus-visible,
 .landing-page .popup-head button:focus-visible {
-  outline: 2px solid #527f79;
+  outline: 2px solid var(--kata-accent-deep);
   outline-offset: 3px;
 }
 
@@ -2076,6 +2079,55 @@ dialog img {
 
 .benchmark-popup p:last-child {
   margin-bottom: 0;
+}
+
+/* -------------------------------------------------- demo palette control */
+
+.landing-page .palette-controls {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 30;
+  width: 200px;
+  padding: 14px 16px;
+  border: 1px solid #445a60;
+  border-radius: 12px;
+  background: rgb(16 25 28 / 92%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  color: #e3f0f1;
+  font: 12px/1.4 var(--body);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.landing-page .palette-controls-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.landing-page .palette-controls-heading > span {
+  color: var(--kata-accent);
+  font: 600 10px/1.4 ui-monospace, monospace;
+  letter-spacing: 0.12em;
+}
+
+.landing-page .palette-controls-label {
+  display: block;
+  margin-top: 14px;
+  color: #9fb4b7;
+}
+
+.landing-page .palette-controls select {
+  width: 100%;
+  margin-top: 6px;
+  padding: 7px 8px;
+  border: 1px solid #445a60;
+  border-radius: 6px;
+  background: #172327;
+  color: #e3f0f1;
+  font: inherit;
+  accent-color: var(--kata-accent);
 }
 
 /* ------------------------------------------------------- responsive */

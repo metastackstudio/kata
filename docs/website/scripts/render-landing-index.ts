@@ -105,6 +105,34 @@ const installs = [
   },
 ];
 
+const paletteFamilies = [
+  { name: "Rose", hue: 10 },
+  { name: "Orange", hue: 45 },
+  { name: "Citron", hue: 100 },
+  { name: "Lime", hue: 140 },
+  { name: "Aqua", hue: 195 },
+  { name: "Violet", hue: 300 },
+];
+
+const palettes = [
+  { name: "Analogous", lightness: 0.88, chroma: 0.12 },
+  { name: "Fluorescent", lightness: 0.91, chroma: 0.22 },
+  { name: "Neon", lightness: 0.76, chroma: 0.24 },
+];
+
+const paletteOptions = [
+  '<option value="#62d7ee">Original / Cyan</option>',
+  ...palettes.map(
+    (palette) =>
+      `<optgroup label="${palette.name}">${paletteFamilies
+        .map(
+          (family) =>
+            `<option value="oklch(${palette.lightness} ${palette.chroma} ${family.hue})">${family.name}</option>`,
+        )
+        .join("")}</optgroup>`,
+  ),
+].join("");
+
 const metrics = [
   { label: "GitHub Issues API", value: "250", unit: "ms" },
   { label: "Kata CLI / end to end", value: "19–33", unit: "ms" },
@@ -410,6 +438,14 @@ const html = `<!doctype html>
       <p>Measured <time datetime="2026-09-01">September 1, 2026</time> on an Apple M5 Max MacBook Pro with kata v0.15.1 and a 330-issue project. Results are p50 of 200 Unix-socket round trips and 30 CLI invocations per command. GitHub’s REST issues list (per_page=50) was measured on the same machine over a warm connection.</p>
       <p>The 61-query comparison is an approximation based on the measured latencies; results will vary.</p>
     </dialog>
+
+    <aside class="palette-controls" aria-label="Demo controls">
+      <div class="palette-controls-heading"><span>DEMO CONTROLS</span></div>
+      <label class="palette-controls-label" for="palette">Color pairing</label>
+      <select id="palette" data-palette>
+        ${paletteOptions}
+      </select>
+    </aside>
 
     <script type="module" src="/scripts/site.js"></script>
   </body>
