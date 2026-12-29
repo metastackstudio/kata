@@ -5,6 +5,9 @@
   "devDependencies": {
     "vite-plus": "1.8.0"
   },
+  "scripts": {
+    "website:landing": "bun run docs/website/scripts/render-landing-index.ts"
+  },
   "overrides": {
     "cross-spawn": "7.1.2",
     "devalue": "5.9.4",

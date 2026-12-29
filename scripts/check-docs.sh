@@ -47,9 +47,14 @@ required_files=(
   "docs/website/assets/og-square.png"
   "docs/website/styles/site.css"
   "docs/website/scripts/site.js"
+  "docs/website/scripts/render-landing-index.ts"
   "docs/website/hold-first-paint.js"
+  "docs/website/fonts/Satoshi-Variable.woff2"
   "docs/website/fonts/licenses/Inter-OFL-1.1.txt"
   "docs/website/fonts/licenses/JetBrains-Mono-OFL-1.1.txt"
+  "docs/website/fonts/licenses/Satoshi-ITF-FFL.txt"
+  "docs/website/assets/polymer-grain.png"
+  "docs/website/assets/soft-grain.svg"
   "docs/scripts/copy_public_markdown_sources.py"
   "docs/scripts/embed_first_paint.py"
   "docs/scripts/public_markdown_sources.py"
@@ -143,6 +148,8 @@ done
 rm -rf docs/site
 
 bash docs/screenshots/hydrate-assets.sh
+
+bun run website:landing
 
 (cd docs && uv run --frozen bash ./zensical-docs.sh build)
 (cd docs && uv run --frozen python scripts/check_public_markdown_sources.py)
