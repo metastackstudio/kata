@@ -1,14 +1,11 @@
 @font-face{font-family:Satoshi;src:url('/fonts/Satoshi-Variable.woff2') format('woff2');font-weight:400 900;font-display:swap}
 @font-face{font-family:"Jersey 10";src:url('/fonts/Jersey10-Regular.woff2') format('woff2');font-weight:400;font-display:swap}
-.pixel-controls{position:fixed;left:20px;bottom:20px;z-index:10;width:200px;padding:14px 16px;background:#111319;color:#e8e9ec;border:1px solid #555b65;box-shadow:0 8px 24px #0004;font:12px/1.4 var(--geometric-body);opacity:0;transition:opacity 200ms ease}
-.pixel-controls:hover,.pixel-controls:focus-within{opacity:1}
+.pixel-controls{position:fixed;left:20px;bottom:20px;z-index:10;width:200px;padding:14px 16px;background:#111319;color:#e8e9ec;border:1px solid #555b65;box-shadow:0 8px 24px #0004;font:12px/1.4 var(--geometric-body)}
 .pixel-controls-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .pixel-controls-heading>span{color:var(--demo-color);font:600 10px/1.4 ui-monospace,monospace;letter-spacing:.12em}
 .pixel-controls input,.pixel-controls select{accent-color:var(--demo-color)}
 .pixel-style-label{display:block;margin-top:14px;color:#a7aab1}
 .pixel-controls select{width:100%;margin-top:6px;padding:7px 8px;background:#17181b;color:#e8e9ec;border:1px solid #555b65;font:inherit}
-.pixel-match-label{display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer}
-.pixel-match-label input{flex:none;margin:0}
 .hero-inner .nav,.hero-inner .terminal{width:min(100%,1200px)}
 .nav{margin-inline:auto}
 .hero-inner .stage-rail{justify-content:center}
@@ -102,7 +99,7 @@ main[data-demo] > .details { border-top: 0; }
   clip-path: polygon(var(--px) 0,calc(100% - var(--px)) 0,calc(100% - var(--px)) var(--px),100% var(--px),100% calc(100% - var(--px)),calc(100% - var(--px)) calc(100% - var(--px)),calc(100% - var(--px)) 100%,var(--px) 100%,var(--px) calc(100% - var(--px)),0 calc(100% - var(--px)),0 var(--px),var(--px) var(--px));
 }
 .hero .actions .button-outline .button-face > span { position: relative; }
-.hero .actions .button:hover { opacity: 1; filter: drop-shadow(calc(var(--px) * 2) calc(var(--px) * 2) 0 var(--demo-shadow)) brightness(1.18); }
+.hero .actions .button:hover { opacity: 1; filter: drop-shadow(calc(var(--px) * 2) calc(var(--px) * 2) 0 var(--demo-shadow)) brightness(1.05); }
 .hero .actions .button:active { transform: translate(calc(var(--px) * .5), calc(var(--px) * .5)); filter: drop-shadow(calc(var(--px) * 1.5) calc(var(--px) * 1.5) 0 var(--demo-shadow)); }
 .hero .actions .button:focus-visible { outline-offset: 5px; }
 .hero .install { width: min(100%, 1200px); grid-template-columns: minmax(0, 2.2fr) minmax(0, 2.8fr); margin: 40px auto 0; padding: 70px 0; border-top: 1px solid #17191d55; color: #15171c; }
@@ -201,7 +198,7 @@ body:has(.ecosystem-open)::before { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }
   .puffer-field { display: none; }
-  .hero .nav nav a::after, .ecosystem-top a::after, .hero .actions .button, body::before, .pixel-controls { transition: none; }
+  .hero .nav nav a::after, .ecosystem-top a::after, .hero .actions .button, body::before { transition: none; }
 }
 
 /* Keep section transitions and related content on the same spacing scale. */

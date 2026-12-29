@@ -75,7 +75,6 @@ palette?.addEventListener("change", () =>
 );
 
 const edges = document.querySelectorAll<SVGSVGElement>("[data-dissolve-edge]");
-const matchStarPixels = document.querySelector<HTMLInputElement>("[data-match-star-pixels]");
 const starCanvas = document.querySelector<HTMLCanvasElement>("[data-chorus-backdrop]");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 let frame = 0;
@@ -85,25 +84,11 @@ const render = () => {
   frame = 0;
   const force = forceRender || firstRender;
   forceRender = false;
-  let cellSize = 10;
-  if (matchStarPixels?.checked && starCanvas) {
-    cellSize = pixelCellSize(starCanvas);
-  }
+  const cellSize = pixelCellSize(starCanvas);
   for (const edge of edges) {
     const rect = edge.getBoundingClientRect();
     if (!force && !reduced.matches && (rect.bottom < 0 || rect.top > innerHeight)) continue;
     edge.setAttribute("viewBox", `0 0 ${rect.width} 130`);
-    const phase = ((innerHeight - rect.top) / innerHeight) * Math.PI * 2;
-    const motion =
-      reduced.matches || matchStarPixels?.checked
-        ? undefined
-        : ({
-            amount: 1,
-            phase,
-            waveWidth: 0.33,
-            softness: 3,
-            strategy: "interference",
-          } as const);
     const pixelPhase = reduced.matches ? 0 : scrollY / 80;
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     const cells: string[] = [];
@@ -112,23 +97,20 @@ const render = () => {
         const x = col * cellSize;
         const y = row * cellSize;
         const rank = noise(col, row);
-        const threshold =
-          matchStarPixels?.checked && !reduced.matches
-            ? Math.max(
-                0,
-                Math.min(
-                  0.999999,
-                  rank + 0.08 * Math.sin(pixelPhase + noise(col + 137, row) * Math.PI * 2),
-                ),
-              )
-            : rank;
+        const threshold = reduced.matches
+          ? rank
+          : Math.max(
+              0,
+              Math.min(
+                0.999999,
+                rank + 0.08 * Math.sin(pixelPhase + noise(col + 137, row) * Math.PI * 2),
+              ),
+            );
         const density = densityAt(
           x + cellSize / 2,
           y + cellSize / 2,
           "edge-bottom",
           { width: 1200, height: 110 },
-          0,
-          motion,
         );
         if (density > threshold) {
           cells.push(`M${x} ${y + 20}h${cellSize}v${cellSize}h-${cellSize}z`);
@@ -146,6 +128,5 @@ const schedule = (force = false) => {
 };
 addEventListener("scroll", () => { if (!reduced.matches) schedule(); }, { passive: true });
 addEventListener("resize", () => schedule(true), { passive: true });
-matchStarPixels?.addEventListener("change", () => schedule(true));
 reduced.addEventListener("change", () => schedule(true));
 schedule(true);

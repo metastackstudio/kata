@@ -259,7 +259,6 @@ const html = `<!doctype html>
       <select id="palette" data-palette>
         ${paletteOptions}
       </select>
-      <label class="pixel-match-label"><input type="checkbox" data-match-star-pixels> Match divider pixels to stars</label>
     </aside>
     <script type="module" src="/scripts/landing.js"></script>
   </body>
