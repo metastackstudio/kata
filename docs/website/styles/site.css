@@ -1213,10 +1213,13 @@ dialog img {
   color: var(--kata-accent);
 }
 
-.landing-page .hero-copy p {
+.landing-page .hero-copy > p:last-child {
   margin: 0 0 15px;
   color: #798f94;
+  font-family: var(--body);
   font-size: 15px;
+  font-style: normal;
+  font-weight: 400;
   line-height: 1.5;
 }
 
